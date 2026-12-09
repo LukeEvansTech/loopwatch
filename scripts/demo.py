@@ -14,17 +14,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-for name in [n for n in os.environ if n.startswith("LOOPWATCH_")]:
+for name in [n for n in os.environ if n.startswith("LOOPS_")]:
     del os.environ[name]
-os.environ["LOOPWATCH_DATA"] = tempfile.mkdtemp(prefix="loopwatch-demo-")
-os.environ["LOOPWATCH_REPO"] = "example/loops"
-os.environ["LOOPWATCH_ALLOWED_HOSTS"] = "localhost,127.0.0.1"
+os.environ["LOOPS_DATA"] = tempfile.mkdtemp(prefix="loops-demo-")
+os.environ["LOOPS_REPO"] = "example/loops"
+os.environ["LOOPS_ALLOWED_HOSTS"] = "localhost,127.0.0.1"
 
 import uvicorn  # noqa: E402  pylint: disable=wrong-import-position
 from fieldkit import runs  # noqa: E402  pylint: disable=wrong-import-position
-from loopwatch import config  # noqa: E402  pylint: disable=wrong-import-position
-from loopwatch.db import open_db  # noqa: E402  pylint: disable=wrong-import-position
-from loopwatch.web import create_app  # noqa: E402  pylint: disable=wrong-import-position
+from loops import config  # noqa: E402  pylint: disable=wrong-import-position
+from loops.db import open_db  # noqa: E402  pylint: disable=wrong-import-position
+from loops.web import create_app  # noqa: E402  pylint: disable=wrong-import-position
 from tests import data  # noqa: E402  pylint: disable=wrong-import-position
 
 shift = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(data.NOW)

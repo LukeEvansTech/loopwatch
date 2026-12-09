@@ -20,7 +20,7 @@ from .config import Settings
 from .db import open_db
 
 HERE = Path(__file__).parent
-APP = "loopwatch"
+APP = "loops"
 # The row in fieldkit's identities.json: name, accent and icon.
 IDENTITY = "loops"
 TABS = [
@@ -63,14 +63,14 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
     db = opened or open_db(s.common.db_path)
     tz = s.common.timezone
     app = FastAPI(
-        title="loopwatch",
+        title="loops",
         docs_url=None,
         redoc_url=None,
         # No login here, so no CSRF cookie: a write another site made the browser send is refused.
         dependencies=[Depends(guard.same_origin)],
     )
     hosts = guard.allowed_hosts(s.allowed_hosts, s.common.public_url)
-    guard.warn_if_open(hosts, setting="LOOPWATCH_ALLOWED_HOSTS")
+    guard.warn_if_open(hosts, setting="LOOPS_ALLOWED_HOSTS")
     app.add_middleware(guard.HostGuard, hosts=hosts)
     tpl = Jinja2Templates(directory=HERE / "templates")
     pages.register(tpl.env, IDENTITY, TABS, tz=tz)

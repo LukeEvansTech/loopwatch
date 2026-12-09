@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
-from loopwatch import web
+from loops import web
 
 from .conftest import HOST
 

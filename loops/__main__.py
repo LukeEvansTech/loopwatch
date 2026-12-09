@@ -1,7 +1,7 @@
-"""loopwatch command line.
+"""loops command line.
 
-python -m loopwatch serve                 # web UI on :8080 plus the scheduled reads
-python -m loopwatch sweep                 # one read now
+python -m loops serve                 # web UI on :8080 plus the scheduled reads
+python -m loops sweep                 # one read now
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from .db import open_db
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="loopwatch")
+    ap = argparse.ArgumentParser(prog="loops")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve")
     sub.add_parser("sweep")

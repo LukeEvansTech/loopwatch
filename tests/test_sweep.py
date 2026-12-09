@@ -5,15 +5,15 @@ import json
 
 import pytest
 from fieldkit import net, runs
-from loopwatch import catalogue, logs, sweep
-from loopwatch.db import open_db
+from loops import catalogue, logs, sweep
+from loops.db import open_db
 
 from . import data
 
 
 @pytest.fixture
 def env(settings, monkeypatch):
-    s = settings(LOOPWATCH_LOGS_URL="https://logs.example.test", LOOPWATCH_REPO="example/loops")
+    s = settings(LOOPS_LOGS_URL="https://logs.example.test", LOOPS_REPO="example/loops")
     # A token-shaped value made while the test runs; nothing here is a real credential.
     object.__setattr__(s, "token", "t" * 12)
     db = open_db(s.common.db_path)
@@ -287,10 +287,10 @@ def test_the_log_store_is_asked_with_a_form_post_and_a_broken_answer_raises(monk
 
 def test_settings_that_would_be_written_into_a_query_or_a_link_are_checked(settings):
     with pytest.raises(ValueError):
-        settings(LOOPWATCH_LOGS_APP='loops"} or {app="x')
+        settings(LOOPS_LOGS_APP='loops"} or {app="x')
     with pytest.raises(ValueError):
-        settings(LOOPWATCH_REPO="https://example.test/x")
-    s = settings(LOOPWATCH_GITHUB_TOKEN="t" * 12)
+        settings(LOOPS_REPO="https://example.test/x")
+    s = settings(LOOPS_GITHUB_TOKEN="t" * 12)
     assert "tttt" not in repr(s)
 
 

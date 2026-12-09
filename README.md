@@ -1,4 +1,4 @@
-# loopwatch
+# loops
 
 Loops: a read-only dashboard for loops, which are recurring scheduled agent runs. Each run
 writes a few JSON records to a log store (VictoriaLogs): a start, a finish with its outcome and
@@ -33,10 +33,10 @@ everything escaped. Links and images stay plain text.
 
 ## Where the data comes from
 
-| Source          | What                                                      | Setting                                    |
-| --------------- | --------------------------------------------------------- | ------------------------------------------ |
-| VictoriaLogs    | each loop's records, stream `{app="<app>",loop="<slug>"}` | `LOOPWATCH_LOGS_URL`, `LOOPWATCH_LOGS_APP` |
-| GitHub REST API | the catalogue: `loops/<slug>/prompt.md` in one repository | `LOOPWATCH_REPO`, `LOOPWATCH_GITHUB_TOKEN` |
+| Source          | What                                                      | Setting                            |
+| --------------- | --------------------------------------------------------- | ---------------------------------- |
+| VictoriaLogs    | each loop's records, stream `{app="<app>",loop="<slug>"}` | `LOOPS_LOGS_URL`, `LOOPS_LOGS_APP` |
+| GitHub REST API | the catalogue: `loops/<slug>/prompt.md` in one repository | `LOOPS_REPO`, `LOOPS_GITHUB_TOKEN` |
 
 From each prompt file only the `Schedule:` line (a five-field cron line, UTC) and the
 `Purpose:` line are kept. The prompt itself is never stored or shown. The catalogue is
@@ -45,17 +45,17 @@ repository's contents and nothing else.
 
 ## Settings
 
-| Name                      | Default       | What                                               |
-| ------------------------- | ------------- | -------------------------------------------------- |
-| `LOOPWATCH_LOGS_URL`      |               | base address of the log store                      |
-| `LOOPWATCH_LOGS_APP`      | `loops`       | the `app` label the loops' records carry           |
-| `LOOPWATCH_REPO`          |               | `owner/name` of the catalogue repository           |
-| `LOOPWATCH_GITHUB_TOKEN`  |               | read-only token for that repository                |
-| `LOOPWATCH_PUBLIC_URL`    |               | the address people open; its host is always served |
-| `LOOPWATCH_ALLOWED_HOSTS` |               | other hostnames to serve, comma separated          |
-| `LOOPWATCH_TZ`            | `UTC`         | the time zone times are shown in                   |
-| `LOOPWATCH_SCHEDULE`      | `*/5 * * * *` | when the app reads the log store                   |
-| `LOOPWATCH_DATA`          | `./data`      | where the database lives                           |
+| Name                  | Default       | What                                               |
+| --------------------- | ------------- | -------------------------------------------------- |
+| `LOOPS_LOGS_URL`      |               | base address of the log store                      |
+| `LOOPS_LOGS_APP`      | `loops`       | the `app` label the loops' records carry           |
+| `LOOPS_REPO`          |               | `owner/name` of the catalogue repository           |
+| `LOOPS_GITHUB_TOKEN`  |               | read-only token for that repository                |
+| `LOOPS_PUBLIC_URL`    |               | the address people open; its host is always served |
+| `LOOPS_ALLOWED_HOSTS` |               | other hostnames to serve, comma separated          |
+| `LOOPS_TZ`            | `UTC`         | the time zone times are shown in                   |
+| `LOOPS_SCHEDULE`      | `*/5 * * * *` | when the app reads the log store                   |
+| `LOOPS_DATA`          | `./data`      | where the database lives                           |
 
 ## For a phone app
 
@@ -67,11 +67,11 @@ wording is sent ready to show; a report is sent as `report_blocks`. Examples are
 ## Run it
 
 ```sh
-python -m loopwatch serve   # pages on :8080 and the scheduled reads
-python -m loopwatch sweep   # one read now
+python -m loops serve   # pages on :8080 and the scheduled reads
+python -m loops sweep   # one read now
 ```
 
-`GET /metrics` exports `loopwatch_last_success_timestamp_seconds`, the finish time of the last
+`GET /metrics` exports `loops_last_success_timestamp_seconds`, the finish time of the last
 read in which the log store answered: alert on its age.
 
 To look at the pages with invented data and no network:
