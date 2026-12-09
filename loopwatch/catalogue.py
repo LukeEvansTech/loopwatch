@@ -14,7 +14,10 @@ from fieldkit import net, scheduler
 API = "https://api.github.com"
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,40}")
 _LINE = r"^[ \t>*_#-]*{}:[*_]*[ \t]*(.+?)[ \t]*$"
-_SCHEDULE = re.compile(_LINE.format("Schedule"), re.I | re.M)
+# Anywhere in a line, the cron in backticks or bare, prose allowed after it.
+_SCHEDULE = re.compile(r"Schedule:[*_]*[ \t]*(?:`([^`\n]+)`|((?:\S+[ \t]+){4}\S+))", re.I)
+# The paragraph under the title says what the loop is for when no Purpose line does.
+_LEAD = re.compile(r"\A\s*#[^\n]*\n+([^\n#>|`-][^\n]*)")
 _PURPOSE = re.compile(_LINE.format("Purpose"), re.I | re.M)
 PURPOSE_MAX = 300
 
@@ -34,7 +37,7 @@ def facts(prompt: str) -> dict[str, str]:
     """The schedule (a five-field cron line, UTC) and the purpose named in a prompt file; ""
     for one that is absent or, for the schedule, not a cron line."""
     found = _SCHEDULE.search(prompt)
-    cron = " ".join(found.group(1).strip("` ").split()) if found else ""
+    cron = " ".join((found.group(1) or found.group(2)).split()) if found else ""
     try:
         if len(cron.split()) != 5:
             raise ValueError(cron)
@@ -42,6 +45,8 @@ def facts(prompt: str) -> dict[str, str]:
     except Exception:  # pylint: disable=broad-exception-caught
         cron = ""  # shown as a loop with no schedule, never as a wrong one
     found = _PURPOSE.search(prompt)
+    if not found:
+        found = _LEAD.search(prompt)
     purpose = found.group(1).strip()[:PURPOSE_MAX] if found else ""
     return {"schedule": cron, "purpose": purpose}
 
