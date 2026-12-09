@@ -1,0 +1,67 @@
+"""The app's schema. The ledger of its own reads (``runs``) comes from fieldkit; a loop's runs
+are ``loop_runs``."""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from fieldkit import runs
+from fieldkit.db import DB
+
+SCHEMA = runs.SCHEMA + """
+-- One row per run of a loop, kept for good (the log store keeps 28 days). Each record of a
+-- run (start, finish, report) fills its own columns, so storing a record twice changes
+-- nothing. A missed run is a row of its own: run is 'missed-<due>', missed is 1.
+-- Times are UTC as 2026-01-02T07:00:00Z, so they sort as text.
+CREATE TABLE IF NOT EXISTS loop_runs (
+    id INTEGER PRIMARY KEY,
+    loop TEXT NOT NULL,
+    run TEXT NOT NULL,
+    at TEXT NOT NULL,  -- when it started (when it was due, or finished, if no start is known)
+    started TEXT NOT NULL DEFAULT '',
+    finished TEXT NOT NULL DEFAULT '',
+    missed INTEGER NOT NULL DEFAULT 0,
+    outcome TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    sources TEXT NOT NULL DEFAULT '',
+    covered TEXT NOT NULL DEFAULT '',
+    blocked TEXT NOT NULL DEFAULT '',
+    unaccounted TEXT NOT NULL DEFAULT '',
+    needs_human TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    session TEXT NOT NULL DEFAULT '',
+    setup TEXT NOT NULL DEFAULT '',
+    duration_s INTEGER NOT NULL DEFAULT 0,
+    every_s INTEGER NOT NULL DEFAULT 0,
+    max_age_s INTEGER NOT NULL DEFAULT 0,
+    report TEXT NOT NULL DEFAULT '',
+    UNIQUE (loop, run)
+);
+CREATE INDEX IF NOT EXISTS loop_runs_at ON loop_runs (at);
+CREATE INDEX IF NOT EXISTS loop_runs_loop ON loop_runs (loop, at);
+-- One row per loop ever seen, in a record or in the catalogue. purpose and schedule come from
+-- the catalogue; listed is 0 once the catalogue no longer has it.
+CREATE TABLE IF NOT EXISTS loops (
+    slug TEXT PRIMARY KEY,
+    first_seen TEXT NOT NULL DEFAULT '',  -- its oldest record
+    retired_at TEXT NOT NULL DEFAULT '',  -- its newest retire record
+    purpose TEXT NOT NULL DEFAULT '',
+    schedule TEXT NOT NULL DEFAULT '',
+    listed INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
+def migrate(c: sqlite3.Connection) -> None:
+    """Columns added after the first release go here, one ``add_column`` each."""
+    del c
+
+
+def open_db(path: Path) -> DB:
+    db = DB(path, SCHEMA, migrate)
+    with runs.only(db):  # marks a read a restart cut off, unless one is alive right now
+        pass
+    return db
