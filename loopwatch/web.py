@@ -21,9 +21,8 @@ from .db import open_db
 
 HERE = Path(__file__).parent
 APP = "loopwatch"
-# shortcut: the shared layout needs a row in fieldkit's identities.json, which Loops does not
-# have yet (so no accent and no icon files); drop this line when fieldkit ships the identity.
-design.IDENTITIES.setdefault(APP, {"name": "Loops", "glyph": "repeat"})
+# The row in fieldkit's identities.json: name, accent and icon.
+IDENTITY = "loops"
 TABS = [
     ("needs", view.NEEDS_TITLE, "/"),
     ("loops", "Loops", "/loops"),
@@ -74,7 +73,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
     guard.warn_if_open(hosts, setting="LOOPWATCH_ALLOWED_HOSTS")
     app.add_middleware(guard.HostGuard, hosts=hosts)
     tpl = Jinja2Templates(directory=HERE / "templates")
-    pages.register(tpl.env, APP, TABS, tz=tz)
+    pages.register(tpl.env, IDENTITY, TABS, tz=tz)
     tpl.env.globals["needs_title"] = view.NEEDS_TITLE
     design.mount(app)
 
