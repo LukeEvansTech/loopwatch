@@ -1,6 +1,6 @@
 [project]
-name = "loopwatch"
-version = "0.1.0"
+name = "loops"
+version = "0.2.0"
 description = "Loops: a read-only dashboard for scheduled agent runs, read from their run records"
 requires-python = ">=3.12"
 

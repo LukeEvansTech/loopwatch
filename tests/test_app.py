@@ -5,7 +5,7 @@ import re
 
 import pytest
 from fieldkit import runs
-from loopwatch import sweep, web
+from loops import sweep, web
 
 from . import data
 from .conftest import HOST
@@ -233,12 +233,12 @@ def test_metrics_carry_the_last_good_read_and_the_loop_counts(made):
     client, db, _ = made
     body = client.get("/metrics").text
     assert (
-        float(re.search(r"^loopwatch_last_success_timestamp_seconds (\S+)", body, re.M).group(1))
+        float(re.search(r"^loops_last_success_timestamp_seconds (\S+)", body, re.M).group(1))
         > 0
     )
-    assert re.search(r"^loopwatch_loops 5(\.0)?$", body, re.M)
-    assert re.search(r"^loopwatch_loops_stale 1(\.0)?$", body, re.M)
-    assert re.search(r"^loopwatch_needs_you 1(\.0)?$", body, re.M)
+    assert re.search(r"^loops_loops 5(\.0)?$", body, re.M)
+    assert re.search(r"^loops_loops_stale 1(\.0)?$", body, re.M)
+    assert re.search(r"^loops_needs_you 1(\.0)?$", body, re.M)
     assert runs.last_success(db, sweep.DELIVERED) > 0
 
 

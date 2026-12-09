@@ -4,7 +4,7 @@ the renderer writes itself, and never a link, an image or the report's own HTML.
 import re
 
 import pytest
-from loopwatch import markdown
+from loops import markdown
 
 # Every tag the renderer may write. Anything else in the output is a hole.
 ALLOWED = re.compile(

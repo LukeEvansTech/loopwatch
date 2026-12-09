@@ -1,7 +1,7 @@
 """Invented loops and their records, as the log store would answer them. The tests and the
 local demo (``scripts/demo.py``) store the same set, through the app's own ``sweep.store``."""
 
-from loopwatch import sweep
+from loops import sweep
 
 NOW = "2026-01-02T12:00:00Z"
 REPORT = """# Disk health

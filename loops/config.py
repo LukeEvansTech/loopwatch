@@ -24,20 +24,20 @@ class Settings:
 
 
 def load() -> Settings:
-    repo = env_str("LOOPWATCH_REPO")
+    repo = env_str("LOOPS_REPO")
     if repo and not REPO.fullmatch(repo):
-        raise ValueError("LOOPWATCH_REPO must be owner/name")
-    logs_app = env_str("LOOPWATCH_LOGS_APP", "loops")
+        raise ValueError("LOOPS_REPO must be owner/name")
+    logs_app = env_str("LOOPS_LOGS_APP", "loops")
     if not LABEL.fullmatch(logs_app):  # it is written into a query
-        raise ValueError("LOOPWATCH_LOGS_APP must be letters, digits, dot, dash or underscore")
+        raise ValueError("LOOPS_LOGS_APP must be letters, digits, dot, dash or underscore")
     s = Settings(
-        common=Common.load("LOOPWATCH"),
-        schedule=env_str("LOOPWATCH_SCHEDULE", "*/5 * * * *"),
-        logs_url=env_str("LOOPWATCH_LOGS_URL").rstrip("/"),
+        common=Common.load("LOOPS"),
+        schedule=env_str("LOOPS_SCHEDULE", "*/5 * * * *"),
+        logs_url=env_str("LOOPS_LOGS_URL").rstrip("/"),
         logs_app=logs_app,
         repo=repo,
-        token=env_str("LOOPWATCH_GITHUB_TOKEN"),
-        allowed_hosts=env_str("LOOPWATCH_ALLOWED_HOSTS"),
+        token=env_str("LOOPS_GITHUB_TOKEN"),
+        allowed_hosts=env_str("LOOPS_ALLOWED_HOSTS"),
     )
-    net.set_agent(f"loopwatch/{s.common.version} (+https://github.com/LukeEvansTech/loopwatch)")
+    net.set_agent(f"loops/{s.common.version} (+https://github.com/LukeEvansTech/loopwatch)")
     return s

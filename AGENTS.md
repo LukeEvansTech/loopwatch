@@ -1,9 +1,9 @@
-# loopwatch agent guide
+# loops agent guide
 
 Loops: a read-only dashboard for scheduled agent runs. `README.md` covers what it shows and how
 to run it; this file holds what the code does not say.
 
-- Pipeline: `loopwatch/sweep.py` `run()` reads the loops' records from the log store
+- Pipeline: `loops/sweep.py` `run()` reads the loops' records from the log store
   (`logs.py`) and, hourly, the catalogue from GitHub (`catalogue.py`), and stores them
   (`db.py`). Freshness: `status.py`. Wording for pages and phone: `view.py`. Pages and
   `/api/v1`: `web.py` and `templates/`. The scheduler, run ledger, guard, page macros and

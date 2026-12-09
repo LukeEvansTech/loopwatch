@@ -2,8 +2,8 @@
 
 import datetime as dt
 
-from loopwatch import status
-from loopwatch.status import Facts
+from loops import status
+from loops.status import Facts
 
 NOW = status.moment("2026-01-02T12:00:00Z")
 HOUR = 3600
