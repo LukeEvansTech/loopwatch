@@ -1,0 +1,40 @@
+{#- The app's own reads of the log store, on fieldkit's Runs page. It is the shared
+  fieldkit_runs.html with its words changed ("read", "Read now"), so nobody takes a read for
+  a loop's run; drop this file when the shared page takes its words as arguments. -#}
+{%- extends "fieldkit_base.html" -%}
+{%- import "fieldkit_page.html" as p -%}
+{%- block title %}{{ title }}{% endblock -%}
+{%- block head %}{% if running %}
+  <meta http-equiv="refresh" content="5; url={{ fk.href(path, query, page=pg.page if pg.page > 1 else none) }}">{% endif %}{% endblock -%}
+{%- block status -%}
+{{ p.run_status(last, running, "Records read", "Reading now", "Nothing read yet", status_extra) }}
+{%- endblock -%}
+{%- block main -%}
+{%- call p.page_head(title, pg.total, "read", level=1, sep=true, note="Each read fetches the loops' new records from the log store. These are not runs of a loop.") -%}
+<form class="inline" method="post" action="{{ fk.href(run_now) }}">
+  {%- if running %}<button class="btn primary" type="submit" disabled aria-pressed="true">Reading</button>
+  {%- else %}<button class="btn primary" type="submit">Read now</button>{% endif -%}
+</form>
+{%- endcall %}
+{%- if runs %}
+<section class="panel"><table>
+  <thead><tr><th>Started</th><th>Trigger</th><th>Status</th><th>Read</th><th>Took</th><th>Summary</th></tr></thead>
+  <tbody>
+  {%- for r in runs %}
+  <tr><td>{{ p.when(r.started) }}</td><td data-label="Trigger">{{ r.trigger }}</td>
+    <td data-label="Status">{{ p.run_badge(r.status, states, r.badge_tone) }}</td>
+    <td data-label="Read" class="num">{{ p.count(r.listings, sep=true, missing="unknown") }}</td>
+    <td data-label="Took" class="num">{{ r.took | duration(seconds=true, missing="") }}</td>
+    <td data-label="Summary" class="wide">{{ r.summary or "" }}
+      {%- if r.lines %}{% call p.fold("Sources", r.lines | length) %}<ul class="plain">
+        {%- for line in r.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endcall %}{% endif -%}
+      {%- if r.error %}<p class="failed">{{ r.error }}</p>{% endif -%}
+    </td></tr>
+  {%- endfor %}
+  </tbody>
+</table></section>
+{{ p.pager(pg, path, query, "reads", "page") }}
+{%- else %}
+{{ p.empty("No reads yet", "A read is recorded each time one starts.") }}
+{%- endif %}
+{%- endblock -%}

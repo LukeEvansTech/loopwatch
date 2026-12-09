@@ -1,0 +1,309 @@
+"""Pages. Sign-in is the cluster's job: the route sits behind the gateway sign-in. Every page
+and every ``/api/v1`` route is a read of the app's own database; the one write is "Read now",
+which starts a read of the log store. Nothing here changes a loop or anything outside the
+database."""
+
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from fieldkit import api, design, guard, metrics, pages, runs, scheduler
+from fieldkit.db import DB
+
+from . import catalogue, markdown, sweep, view
+from .config import Settings
+from .db import open_db
+
+HERE = Path(__file__).parent
+APP = "loopwatch"
+# The row in fieldkit's identities.json: name, accent and icon.
+IDENTITY = "loops"
+TABS = [
+    ("needs", view.NEEDS_TITLE, "/"),
+    ("loops", "Loops", "/loops"),
+    ("runs", "Runs", "/runs"),
+    ("reads", "Reads", "/reads"),
+]
+# What one of the app's own reads counts.
+ITEMS = ("record", "records")
+READ_CODES = {
+    "started": ("ok", "Read started."),
+    "busy": ("warn", "A read is already going."),
+    "failed": ("bad", "The read stopped with an error. The app's log has the details."),
+}
+
+
+def source_item(row: Any) -> tuple[str, str]:
+    """A source the last read could not show, for the status line."""
+    if row["error"] is not None or row["count"] is None:
+        return "bad", f"{row['name'].capitalize()} not read: {row['error'] or 'no result'}"
+    return "warn", f"{row['name'].capitalize()}: some were not in the agreed shape"
+
+
+def next_read(s: Settings):
+    """When the app's next scheduled read is due."""
+    return scheduler.next_time(s.schedule, s.common.timezone)
+
+
+def page_number(request: Request) -> int:
+    text = request.query_params.get("page", "1")
+    if not (text.isascii() and text.isdigit() and 0 < len(text) < 10 and int(text) > 0):
+        raise HTTPException(400, "Page must be a whole number from 1.")
+    return int(text)
+
+
+def create_app(  # pylint: disable=too-many-locals,too-many-statements
+    s: Settings, opened: DB | None = None, start_scheduler: bool = False
+) -> FastAPI:
+    db = opened or open_db(s.common.db_path)
+    tz = s.common.timezone
+    app = FastAPI(
+        title="loopwatch",
+        docs_url=None,
+        redoc_url=None,
+        # No login here, so no CSRF cookie: a write another site made the browser send is refused.
+        dependencies=[Depends(guard.same_origin)],
+    )
+    hosts = guard.allowed_hosts(s.allowed_hosts, s.common.public_url)
+    guard.warn_if_open(hosts, setting="LOOPWATCH_ALLOWED_HOSTS")
+    app.add_middleware(guard.HostGuard, hosts=hosts)
+    tpl = Jinja2Templates(directory=HERE / "templates")
+    pages.register(tpl.env, IDENTITY, TABS, tz=tz)
+    tpl.env.globals["needs_title"] = view.NEEDS_TITLE
+    design.mount(app)
+
+    def base() -> dict:
+        last = db.one("SELECT * FROM runs ORDER BY id DESC LIMIT 1")
+        # What the last read could not show, so a stale page says which part is stale.
+        unread = (
+            db.all(
+                "SELECT name, count, error, partial FROM run_sources WHERE run_id = ?"
+                " AND (error IS NOT NULL OR count IS NULL OR partial) ORDER BY name",
+                last["id"],
+            )
+            if last
+            else []
+        )
+        return {
+            "version": s.common.version,
+            "sign_out_url": s.common.sign_out_url,
+            "last": last,
+            "running": runs.busy(db),
+            "status_extra": [source_item(u) for u in unread],
+        }
+
+    def page(request: Request, name: str, nav: str, **ctx):
+        found = ctx.get("needs") or view.needs(db, view.now(), tz, s.repo)
+        counts = {"needs": found["count"] or None}
+        return tpl.TemplateResponse(request, name, {**base(), "nav": nav, "counts": counts, **ctx})
+
+    def loop_row(slug: str):
+        if not catalogue.SLUG.fullmatch(slug):
+            return None
+        return db.one("SELECT * FROM loops WHERE slug = ?", slug)
+
+    def run_row(run_id: str):
+        if not (run_id.isascii() and run_id.isdigit() and len(run_id) < 16):
+            return None
+        return db.one("SELECT * FROM loop_runs WHERE id = ?", int(run_id))
+
+    @app.get("/", response_class=HTMLResponse)
+    def needs(request: Request):
+        return page(request, "needs.html", "needs", needs=view.needs(db, view.now(), tz, s.repo))
+
+    @app.get("/loops", response_class=HTMLResponse)
+    def loops(request: Request):
+        return page(request, "loops.html", "loops", loops=view.loops(db, view.now(), tz, s.repo))
+
+    @app.get("/loops/{slug}", response_class=HTMLResponse)
+    def loop(request: Request, slug: str):
+        row = loop_row(slug)
+        if row is None:
+            raise pages.not_found("Loop not found", "Open Loops", "/loops")
+        at = view.now()
+        item = view.loop_item(db, row, at, tz, s.repo)
+        found = view.run_list(db, at, tz, page_number(request), loop=slug, clamp=True)
+        return page(
+            request,
+            "loop.html",
+            "loops",
+            loop=item,
+            facts=view.loop_facts(item),
+            runs=found,
+            pg=pages.pager(found["page"], view.PER_PAGE, found["total"]),
+            empty=view.RUNS_EMPTY,
+        )
+
+    @app.get("/runs", response_class=HTMLResponse)
+    def all_runs(request: Request):
+        q = request.query_params
+        slug, kind = q.get("loop", ""), q.get("outcome", "")
+        found = view.run_list(db, view.now(), tz, page_number(request), slug, kind, clamp=True)
+        return page(
+            request,
+            "runs.html",
+            "runs",
+            runs=found,
+            pg=pages.pager(found["page"], view.PER_PAGE, found["total"]),
+            selects=[
+                (
+                    n,
+                    f["label"],
+                    [(c["value"], c["label"]) for c in f["choices"]],
+                    f["current"],
+                    f["blank"],
+                )
+                for n, f in view.filters(db, slug, kind).items()
+            ],
+            query={k: v for k, v in (("loop", slug), ("outcome", kind)) if v},
+            empty=view.RUNS_UNMATCHED if slug or kind else view.RUNS_EMPTY,
+        )
+
+    @app.get("/runs/{run_id}", response_class=HTMLResponse)
+    def one_run(request: Request, run_id: str):
+        row = run_row(run_id)
+        if row is None:
+            raise pages.not_found("Run not found", "Open Runs", "/runs")
+        return page(
+            request,
+            "run.html",
+            "runs",
+            run=view.run_detail(row, view.now(), tz),
+            # The Report is drawn by markdown.html alone: see that module before changing this.
+            report=markdown.render(row["report"]) if row["report"] else "",
+        )
+
+    def reads_context(_request: Request) -> dict:
+        ctx = base()
+        words = pages.schedule_words(s.schedule, "" if tz == "UTC" else tz)
+        coming = pages.until(next_read(s))
+        ctx["status_extra"] = [*ctx["status_extra"], ("", f"Next read {coming} · {words}")]
+        found = view.needs(db, view.now(), tz, s.repo)
+        counts = {"needs": found["count"] or None}
+        return {**ctx, "nav": "reads", "counts": counts, "run_codes": READ_CODES}
+
+    pages.runs_page(
+        app,
+        tpl,
+        db=db,
+        path="/reads",
+        items=ITEMS,
+        schedule=s.schedule,
+        tz=tz,
+        template="reads.html",
+        run_now="/reads/now",
+        title="Reads",
+        context=reads_context,
+    )
+    pages.run_now(
+        app, start=lambda trigger: sweep.start(db, s, trigger), path="/reads/now", back="/reads"
+    )
+
+    def gauges() -> dict:
+        items = view.loops(db, view.now(), tz, s.repo)["items"]
+        return {
+            "loops": len(items),
+            "loops_stale": sum(1 for i in items if i["state"] == "stale"),
+            "needs_you": sum(1 for i in items if i["needs_human"]),
+        }
+
+    metrics.mount(
+        app,
+        APP,
+        s.common.version,
+        lambda: runs.last_success(db, sweep.DELIVERED),
+        gauges,
+        what="Finish time of the last read in which the log store answered.",
+    )
+
+    phone(app, db, s)
+    pages.errors(app, tpl, version=s.common.version)
+
+    if start_scheduler:
+        scheduler.start(s.schedule, tz, lambda: sweep.run(db, s), "sweep")
+        threading.Thread(target=sweep.run, args=(db, s, "start"), daemon=True).start()
+    return app
+
+
+def phone(app: FastAPI, db: DB, s: Settings) -> None:
+    """The JSON a phone app reads: the same functions as the pages, so the same words. All
+    read-only. A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``."""
+    tz = s.common.timezone
+
+    @app.get("/api/v1/needs")
+    def needs_json() -> dict:
+        return view.needs(db, view.now(), tz, s.repo)
+
+    @app.get("/api/v1/loops")
+    def loops_json() -> dict:
+        return view.loops(db, view.now(), tz, s.repo)
+
+    def run_page(request: Request, slug: str, kind: str) -> dict:
+        n = api.page_number(request)
+        found = view.run_list(db, view.now(), tz, n, slug, kind)
+        return {
+            **api.paged(found["items"], n, found["total"], view.PER_PAGE),
+            "count_text": found["count_text"],
+        }
+
+    @app.get("/api/v1/loops/{slug}")
+    def loop_json(request: Request, slug: str) -> dict:
+        row = None
+        if catalogue.SLUG.fullmatch(slug):
+            row = db.one("SELECT * FROM loops WHERE slug = ?", slug)
+        if row is None:
+            raise api.Problem(404, "No loop by that name.")
+        item = view.loop_item(db, row, view.now(), tz, s.repo)
+        return {
+            "loop": {**item, "lines": view.loop_facts(item)},
+            "runs": run_page(request, slug, ""),
+            "empty_title": view.RUNS_EMPTY[0],
+            "empty_text": view.RUNS_EMPTY[1],
+        }
+
+    # Registered before api.mount, whose own /api/v1/runs (the app's reads) would otherwise
+    # answer here: the first route added wins. The reads are served at /api/v1/reads below.
+    @app.get("/api/v1/runs")
+    def runs_json(request: Request) -> dict:
+        q = request.query_params
+        slug, kind = q.get("loop", ""), q.get("outcome", "")
+        if kind and kind not in view.FILTER:
+            raise api.Problem(400, "Outcome is not one of the choices.")
+        empty = view.RUNS_UNMATCHED if slug or kind else view.RUNS_EMPTY
+        return {
+            **run_page(request, slug, kind),
+            "filters": view.filters(db, slug, kind),
+            "empty_title": empty[0],
+            "empty_text": empty[1],
+        }
+
+    @app.get("/api/v1/runs/{run_id}")
+    def run_json(run_id: str) -> dict:
+        row = None
+        if run_id.isascii() and run_id.isdigit() and len(run_id) < 16:
+            row = db.one("SELECT * FROM loop_runs WHERE id = ?", int(run_id))
+        if row is None:
+            raise api.Problem(404, "No run by that id.")
+        return view.run_detail(row, view.now(), tz)
+
+    @app.get("/api/v1/reads")
+    def reads_json(request: Request) -> dict:
+        return api.runs_page(db, runs.Ledger(), api.page_number(request), items=ITEMS)
+
+    # Read-only: this marks the phone's device routes (PUT and DELETE, for push alerts, which
+    # this app does not send) as already added, so api.mount leaves them out.
+    app.fk_devices = True  # type: ignore[attr-defined]
+    api.mount(
+        app,
+        name=APP,
+        version=s.common.version,
+        db=db,
+        next_run=lambda: next_read(s),
+        delivered=sweep.DELIVERED,
+        items=ITEMS,
+    )

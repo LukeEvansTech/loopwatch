@@ -1,0 +1,39 @@
+# loopwatch agent guide
+
+Loops: a read-only dashboard for scheduled agent runs. `README.md` covers what it shows and how
+to run it; this file holds what the code does not say.
+
+- Pipeline: `loopwatch/sweep.py` `run()` reads the loops' records from the log store
+  (`logs.py`) and, hourly, the catalogue from GitHub (`catalogue.py`), and stores them
+  (`db.py`). Freshness: `status.py`. Wording for pages and phone: `view.py`. Pages and
+  `/api/v1`: `web.py` and `templates/`. The scheduler, run ledger, guard, page macros and
+  metrics come from `fieldkit`; change them there, not here.
+- Words: Loop, Run, Summary (the one line a run writes), Report (its longer Markdown). The
+  app's own fetches from the log store are Reads (`/reads`), never runs.
+- Before pushing:
+  `uv run --no-project --with-requirements requirements.txt --with-requirements requirements-dev.txt python -m pytest -q`,
+  then black, isort, flake8, pylint, ruff and mypy with the configs in `.github/linters/`.
+- Run it with invented data and no network: `uv run ... python scripts/demo.py` (see the file).
+
+## Review rules
+
+- **Read-only.** No page or route changes anything except "Read now", which starts a read.
+  The app never writes to the log store, to GitHub or to a loop.
+- **The Report is a security boundary.** Its text was written by a model that read outside
+  mail and web pages. `markdown.py` is the only code that turns it into markup: a small
+  subset, every piece escaped, links and images left as plain text, no raw HTML. Do not add a
+  Markdown library or a `| safe` filter. Summaries, needs-you text, notes and state values are
+  plain escaped text.
+- **The prompt is never stored or shown.** Only its `Schedule:` and `Purpose:` lines are kept;
+  pages link to the file on GitHub.
+- **A failed read is not an empty one.** A source that failed is recorded in `run_sources`;
+  what was stored before stays. Records are kept for good and never deleted.
+- **Storing a record twice changes nothing**, in any order: rows are keyed on loop and run and
+  each kind of record writes its own columns.
+- **Freshness follows the recorder.** `status.py` mirrors the recorder's own status rule; if
+  that rule changes, change both and the tests.
+- **Page and phone share their words.** Every label, tone and time wording comes from one
+  function in `view.py`; a phone route sends strings or null, never a code for the phone to
+  word.
+- **Nothing private in the repository.** No real hostnames, loop names or tokens; tests use
+  invented loops and make secret-shaped values at runtime.

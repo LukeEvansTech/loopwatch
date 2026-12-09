@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}{% import "_macros.html" as m %}
+{% block title %}Runs{% endblock %}
+{% block main %}
+{{ fkp.page_head("Runs", runs.total, "run", level=1, sep=true) }}
+<form class="panel filters" method="get" action="/runs">
+  {% for name, label, choices, current, blank in selects %}
+  {{ fkp.select(name, label, choices, current, blank=blank) }}
+  {% endfor %}
+  {{ fkp.buttons("/runs" if query else "") }}
+</form>
+{% if runs["items"] %}
+{{ m.runs_table(runs["items"]) }}
+{{ fkp.pager(pg, "/runs", query, "runs") }}
+{% elif query %}
+{{ fkp.empty(empty[0], empty[1], "Show all", "/runs") }}
+{% else %}
+{{ fkp.empty(empty[0], empty[1]) }}
+{% endif %}
+{% endblock %}

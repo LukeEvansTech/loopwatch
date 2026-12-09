@@ -1,0 +1,10 @@
+{% extends "fieldkit_base.html" %}{% import "fieldkit_page.html" as fkp %}
+{% block action %}
+<form method="post" action="/reads/now">
+  <button class="btn" type="submit">Read now</button>
+</form>
+{% endblock %}
+{% block status %}
+{{ fkp.run_status(last, running, "Records read", "Reading now", "Nothing read yet",
+  status_extra) }}
+{% endblock %}

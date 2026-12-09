@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}{% import "_macros.html" as m %}
+{% block title %}{{ loop.name }}{% endblock %}
+{% block main %}
+{% call fkp.page_head(loop.name, level=1, crumbs=[("Loops", "/loops")], wrap=true) %}
+{{ fkp.badge(loop.state_label, loop.tone) }}
+{% if loop.prompt_url %}<a class="btn" href="{{ fk.href(loop.prompt_url) }}" rel="noreferrer">{{ loop.prompt_label }}</a>{% endif %}
+{% endcall %}
+<section class="panel pad">
+  <dl class="facts">
+    {% for f in facts %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+  </dl>
+  {% if loop.needs_human %}<p class="pre"><b>{{ needs_title }}:</b> {{ loop.needs_human }}</p>{% endif %}
+</section>
+{{ fkp.page_head("Runs", runs.total, "run", sep=true) }}
+{% if runs["items"] %}
+{{ m.runs_table(runs["items"], false) }}
+{{ fkp.pager(pg, loop.path, {}, "runs") }}
+{% else %}
+{{ fkp.empty(empty[0], empty[1]) }}
+{% endif %}
+{% endblock %}

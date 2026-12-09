@@ -1,0 +1,344 @@
+"""What the pages and the phone show, read from the database and worded once. Every function
+returns plain data (strings, numbers, lists, None): a template prints it and a phone route
+sends it as it is, so the two can never word a thing differently.
+
+Everything a loop wrote (summary, needs-you text, note, state) is passed on as plain text.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from typing import Any
+
+from fieldkit import api, pages, scheduler
+from fieldkit.db import DB
+
+from . import catalogue, markdown, status
+
+PER_PAGE = api.PER_PAGE
+# A run's outcome as its word and tone. "running" and "unfinished" are a run with no finish
+# record, inside and past its allowance; "missed" is a scheduled time with no start.
+OUTCOMES = {
+    "changed": ("Changed", "ok"),
+    "nothing": ("Nothing to do", "ok"),
+    "partial": ("Partial", "warn"),
+    "failed": ("Failed", "bad"),
+    "running": ("Running", "plain"),
+    "unfinished": ("No finish", "warn"),
+    "missed": ("Missed", "bad"),
+}
+STATES = {
+    "ok": ("OK", "ok"),
+    "stale": ("Stale", "bad"),
+    "failed": ("Failed", "bad"),
+    "partial": ("Partial", "warn"),
+    "running": ("Running", "plain"),
+    "retired": ("Retired", "plain"),
+    "new": ("No runs yet", "plain"),
+}
+# The outcome filter: what is stored, so "running" and "unfinished" are one choice.
+FILTER = {
+    "changed": "outcome = 'changed'",
+    "nothing": "outcome = 'nothing'",
+    "partial": "outcome = 'partial'",
+    "failed": "outcome = 'failed'",
+    "unfinished": "finished = '' AND missed = 0",
+    "missed": "missed = 1",
+}
+MISSED = "No run started at the time one was due."
+NEEDS_TITLE = "Needs you"
+NEEDS_EMPTY = ("Nothing needs you", "No loop's last run asked for a person.")
+OPEN_RUN = "Open the run"
+OPEN_PROMPT = "Prompt on GitHub"
+RETIRED_TITLE = "Retired"
+STATE_TITLE = "Saved state"
+REPORT_TITLE = "Report"
+LOOPS_EMPTY = ("No loops yet", "A loop appears here after its first record is read.")
+RUNS_EMPTY = ("No runs yet", "A run appears here once its records are read.")
+RUNS_UNMATCHED = ("No runs match", "No run meets this filter.")
+
+
+def now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def _iso(stamp: str) -> str | None:
+    return stamp or None
+
+
+def _when(stamp: str, tz: str) -> str | None:
+    return pages.local(stamp, tz) if stamp else None
+
+
+def outcome(row: Any, at: dt.datetime) -> str:
+    """A run's outcome key: its finish's own, or how a run with no finish reads now."""
+    if row["missed"]:
+        return "missed"
+    if row["finished"]:
+        return row["outcome"] or "unfinished"
+    return "running" if status.running(row["started"], row["max_age_s"], at) else "unfinished"
+
+
+def word(key: str, table: dict[str, tuple[str, str]]) -> tuple[str, str]:
+    """A key's word and tone; an outcome this app does not know is shown as written, plain."""
+    return table.get(key) or (key.capitalize(), "plain")
+
+
+def run_item(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
+    """One run as a row of a list."""
+    key = outcome(row, at)
+    label, tone = word(key, OUTCOMES)
+    took = row["duration_s"]
+    return {
+        "id": row["id"],
+        "path": f"/runs/{row['id']}",
+        "loop": row["loop"],
+        "loop_path": f"/loops/{row['loop']}",
+        "outcome": key,
+        "outcome_label": label,
+        "tone": tone,
+        "summary": MISSED if row["missed"] else row["summary"] or None,
+        "started_label": "Due" if row["missed"] else "Started",
+        "started_at": _iso(row["at"]),
+        "started_text": _when(row["at"], tz),
+        "took_text": pages.duration(took, seconds=True) if took else None,
+        "needs_human": row["needs_human"] or None,
+        "has_report": bool(row["report"]),
+    }
+
+
+def _plain(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return ", ".join(_plain(v) for v in value)
+    return json.dumps(value, ensure_ascii=False)
+
+
+def state_rows(text: str) -> list[dict[str, str]]:
+    """A run's saved state as label and value rows: an object inside the object is flattened
+    one level (``parent.child``), a list is joined, anything deeper is shown as JSON."""
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return [{"label": "State", "value": text}]
+    out = []
+    for key, value in data.items():
+        inner = value.items() if isinstance(value, dict) and value else [("", value)]
+        for sub, leaf in inner:
+            out.append({"label": f"{key}.{sub}" if sub else str(key), "value": _plain(leaf)})
+    return out
+
+
+def _names(text: str) -> str | None:
+    return ", ".join(n.strip() for n in text.split(",") if n.strip()) or None
+
+
+def run_detail(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
+    """One run in full: the list row plus its facts, saved state and Report as blocks."""
+    item = run_item(row, at, tz)
+    facts = [
+        (item["started_label"], item["started_text"]),
+        ("Finished", _when(row["finished"], tz)),
+        ("Took", item["took_text"]),
+        ("Sources covered", _names(row["covered"])),
+        ("Sources blocked", row["blocked"] or None),
+        ("Sources not accounted for", _names(row["unaccounted"])),
+        ("Note", row["note"] or None),
+        ("Model", row["model"] or None),
+    ]
+    return {
+        **item,
+        "finished_at": _iso(row["finished"]),
+        "lines": [{"label": k, "value": v} for k, v in facts if v],
+        "needs_title": NEEDS_TITLE,
+        "state_title": STATE_TITLE,
+        "state_rows": state_rows(row["state"]),
+        "report_title": REPORT_TITLE,
+        "report_blocks": markdown.plain(markdown.blocks(row["report"])),
+    }
+
+
+def facts(db: DB, loop: Any) -> tuple[status.Facts, Any, Any]:
+    """What the freshness rule reads for one loop, with its newest finish and newest run.
+    shortcut: five small queries a loop; fold them into one when loops number in the hundreds."""
+    slug = loop["slug"]
+    ok = db.one(
+        "SELECT MAX(finished) t FROM loop_runs WHERE loop = ? AND outcome IN ('changed', 'nothing')",
+        slug,
+    )
+    start = db.one("SELECT MAX(started) t FROM loop_runs WHERE loop = ?", slug)
+    age = db.one(
+        "SELECT max_age_s FROM loop_runs WHERE loop = ? AND max_age_s > 0"
+        " ORDER BY MAX(started, finished) DESC LIMIT 1",
+        slug,
+    )
+    finish = db.one(
+        "SELECT * FROM loop_runs WHERE loop = ? AND finished != '' ORDER BY finished DESC LIMIT 1",
+        slug,
+    )
+    newest = db.one(
+        "SELECT * FROM loop_runs WHERE loop = ? AND missed = 0 ORDER BY at DESC, id DESC LIMIT 1",
+        slug,
+    )
+    still = newest is not None and newest["started"] and not newest["finished"]
+    found = status.Facts(
+        first_seen=loop["first_seen"],
+        last_ok=(ok["t"] if ok else "") or "",
+        last_start=(start["t"] if start else "") or "",
+        retired_at=loop["retired_at"],
+        max_age_s=age["max_age_s"] if age else 0,
+        outcome=finish["outcome"] if finish else "",
+        open_started=newest["started"] if still else "",
+        open_max_age_s=newest["max_age_s"] if still else 0,
+    )
+    return found, finish, newest
+
+
+def schedule_text(cron: str, every_s: int) -> str | None:
+    """A loop's schedule in words: the catalogue's cron line (UTC), else how often its last
+    start said it runs."""
+    if cron:
+        return pages.schedule_words(cron, "UTC")
+    return f"every {pages.duration(every_s)}" if every_s else None
+
+
+def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
+    """One loop as a row of the Loops page, and the head of its own page."""
+    found, finish, newest = facts(db, loop)
+    key = status.state(found, at)
+    label, tone = word(key, STATES)
+    due = None
+    if loop["schedule"] and key != "retired":
+        due = scheduler.next_time(loop["schedule"], "UTC", at).strftime(status.FORMAT)
+    needs = finish["needs_human"] if finish is not None and key != "retired" else ""
+    allowance = found.max_age_s or status.DEFAULT_MAX_AGE_S
+    return {
+        "slug": loop["slug"],
+        "name": loop["slug"],
+        "path": f"/loops/{loop['slug']}",
+        "purpose": loop["purpose"] or None,
+        "state": key,
+        "state_label": label,
+        "tone": tone,
+        "summary": (finish["summary"] if finish is not None else "") or None,
+        "last_run_at": _iso(newest["at"]) if newest is not None else None,
+        "last_run_text": _when(newest["at"], tz) if newest is not None else None,
+        "last_run_path": f"/runs/{newest['id']}" if newest is not None else None,
+        "last_success_at": _iso(found.last_ok),
+        "last_success_text": _when(found.last_ok, tz),
+        "allowance_text": pages.duration(allowance),
+        "schedule_text": schedule_text(loop["schedule"], newest["every_s"] if newest else 0),
+        "next_due_at": due,
+        "next_due_text": _when(due, tz) if due else None,
+        "prompt_label": OPEN_PROMPT,
+        "prompt_url": catalogue.prompt_url(repo, loop["slug"]) if repo and loop["listed"] else None,
+        "needs_human": needs or None,
+        "needs_at": _iso(finish["finished"]) if needs else None,
+        "needs_text": _when(finish["finished"], tz) if needs else None,
+        "needs_path": f"/runs/{finish['id']}" if needs else None,
+        "needs_run_id": finish["id"] if needs else None,
+        "needs_label": OPEN_RUN,
+    }
+
+
+def loops(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
+    """Every loop: those still going by name, then the retired ones."""
+    items = [
+        loop_item(db, row, at, tz, repo) for row in db.all("SELECT * FROM loops ORDER BY slug")
+    ]
+    live = [i for i in items if i["state"] != "retired"]
+    return {
+        "count_text": pages.count(len(live), "loop"),
+        "items": live,
+        "retired_title": RETIRED_TITLE,
+        "retired": [i for i in items if i["state"] == "retired"],
+        "empty_title": LOOPS_EMPTY[0],
+        "empty_text": LOOPS_EMPTY[1],
+    }
+
+
+def needs(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
+    """One item per loop whose newest finish asked for a person. A retired loop asks nothing."""
+    items = [i for i in loops(db, at, tz, repo)["items"] if i["needs_human"]]
+    return {
+        "title": NEEDS_TITLE,
+        "count": len(items),
+        "count_text": pages.count(len(items), "loop") if items else NEEDS_EMPTY[0],
+        "items": items,
+        "empty_title": NEEDS_EMPTY[0],
+        "empty_text": NEEDS_EMPTY[1],
+    }
+
+
+def loop_facts(item: dict[str, Any]) -> list[dict[str, str]]:
+    """The label and value rows on a loop's own page."""
+    rows = [
+        ("Purpose", item["purpose"]),
+        ("Schedule", item["schedule_text"]),
+        ("Next due", item["next_due_text"]),
+        ("Last run", item["last_run_text"]),
+        ("Last success", item["last_success_text"]),
+        ("Allowed between successes", item["allowance_text"]),
+    ]
+    return [{"label": k, "value": v} for k, v in rows if v]
+
+
+def run_filter(loop: str, kind: str) -> tuple[str, tuple]:
+    """The SQL condition for the Runs filters, its values bound. An outcome that is not a
+    choice matches nothing, so a page never shows everything under a filter it ignored."""
+    conds, args = [], []
+    if loop:
+        conds.append("loop = ?")
+        args.append(loop)
+    if kind:
+        conds.append(FILTER.get(kind, "0"))
+    return " AND ".join(conds), tuple(args)
+
+
+def run_list(  # pylint: disable=too-many-arguments
+    db: DB, at: dt.datetime, tz: str, page: int, loop: str = "", kind: str = "", clamp: bool = False
+) -> dict:
+    """One page of runs, newest first: ``items``, ``total`` and ``page``. With ``clamp`` a
+    page past the end is the last page (a web page); without, it is empty (the phone)."""
+    cond, args = run_filter(loop, kind)
+    where = f" WHERE {cond}" if cond else ""
+    total = db.one(f"SELECT COUNT(*) n FROM loop_runs{where}", *args)["n"]  # nosec B608
+    if clamp:
+        page = pages.pager(page, PER_PAGE, total).page
+    rows = db.all(
+        f"SELECT * FROM loop_runs{where} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",  # nosec B608
+        *args,
+        PER_PAGE,
+        (page - 1) * PER_PAGE,
+    )
+    return {
+        "items": [run_item(r, at, tz) for r in rows],
+        "total": total,
+        "page": page,
+        "count_text": pages.count(total, "run", sep=True),
+    }
+
+
+def filters(db: DB, loop: str, kind: str) -> dict[str, Any]:
+    """The Runs filters as a phone or a form draws them: each choice's value and label."""
+    slugs = [r["slug"] for r in db.all("SELECT slug FROM loops ORDER BY slug")]
+    return {
+        "loop": {
+            "label": "Loop",
+            "blank": "All loops",
+            "current": loop,
+            "choices": [{"value": s, "label": s} for s in slugs],
+        },
+        "outcome": {
+            "label": "Outcome",
+            "blank": "Any outcome",
+            "current": kind,
+            "choices": [{"value": k, "label": OUTCOMES[k][0]} for k in FILTER],
+        },
+    }

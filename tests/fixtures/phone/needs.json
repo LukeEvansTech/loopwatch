@@ -1,0 +1,36 @@
+{
+  "title": "Needs you",
+  "count": 1,
+  "count_text": "1 loop",
+  "items": [
+    {
+      "slug": "disk-health",
+      "name": "disk-health",
+      "path": "/loops/disk-health",
+      "purpose": "Watch disk space and SMART health.",
+      "state": "ok",
+      "state_label": "OK",
+      "tone": "ok",
+      "summary": "sdd is at 91%: warned once.",
+      "last_run_at": "2026-01-02T06:00:01Z",
+      "last_run_text": "Fri 2 Jan 2026, 06:00",
+      "last_run_path": "/runs/2",
+      "last_success_at": "2026-01-02T06:04:31Z",
+      "last_success_text": "Fri 2 Jan 2026, 06:04",
+      "allowance_text": "12 h 10 min",
+      "schedule_text": "every 6 hours",
+      "next_due_at": "2026-01-02T18:00:00Z",
+      "next_due_text": "Fri 2 Jan 2026, 18:00",
+      "prompt_label": "Prompt on GitHub",
+      "prompt_url": "https://github.com/example/loops/blob/HEAD/loops/disk-health/prompt.md",
+      "needs_human": "Free space on sdd or approve a bigger disk.\nIt fills in about nine days.",
+      "needs_at": "2026-01-02T06:04:31Z",
+      "needs_text": "Fri 2 Jan 2026, 06:04",
+      "needs_path": "/runs/2",
+      "needs_run_id": 2,
+      "needs_label": "Open the run"
+    }
+  ],
+  "empty_title": "Nothing needs you",
+  "empty_text": "No loop's last run asked for a person."
+}

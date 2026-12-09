@@ -1,0 +1,9 @@
+[project]
+name = "loopwatch"
+version = "0.1.0"
+description = "Loops: a read-only dashboard for scheduled agent runs, read from their run records"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

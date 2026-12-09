@@ -1,0 +1,107 @@
+{
+  "items": [
+    {
+      "id": 2,
+      "path": "/runs/2",
+      "loop": "disk-health",
+      "loop_path": "/loops/disk-health",
+      "outcome": "changed",
+      "outcome_label": "Changed",
+      "tone": "ok",
+      "summary": "sdd is at 91%: warned once.",
+      "started_label": "Started",
+      "started_at": "2026-01-02T06:00:01Z",
+      "started_text": "Fri 2 Jan 2026, 06:00",
+      "took_text": "4 min 30 s",
+      "needs_human": "Free space on sdd or approve a bigger disk.\nIt fills in about nine days.",
+      "has_report": true
+    },
+    {
+      "id": 1,
+      "path": "/runs/1",
+      "loop": "disk-health",
+      "loop_path": "/loops/disk-health",
+      "outcome": "nothing",
+      "outcome_label": "Nothing to do",
+      "tone": "ok",
+      "summary": "All four disks healthy.",
+      "started_label": "Started",
+      "started_at": "2026-01-02T00:00:02Z",
+      "started_text": "Fri 2 Jan 2026, 00:00",
+      "took_text": "3 min 8 s",
+      "needs_human": null,
+      "has_report": false
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "per_page": 50,
+  "total": 2,
+  "count_text": "2 runs",
+  "filters": {
+    "loop": {
+      "label": "Loop",
+      "blank": "All loops",
+      "current": "disk-health",
+      "choices": [
+        {
+          "value": "backup-check",
+          "label": "backup-check"
+        },
+        {
+          "value": "cert-watch",
+          "label": "cert-watch"
+        },
+        {
+          "value": "disk-health",
+          "label": "disk-health"
+        },
+        {
+          "value": "feed-digest",
+          "label": "feed-digest"
+        },
+        {
+          "value": "link-audit",
+          "label": "link-audit"
+        },
+        {
+          "value": "mail-poll",
+          "label": "mail-poll"
+        }
+      ]
+    },
+    "outcome": {
+      "label": "Outcome",
+      "blank": "Any outcome",
+      "current": "",
+      "choices": [
+        {
+          "value": "changed",
+          "label": "Changed"
+        },
+        {
+          "value": "nothing",
+          "label": "Nothing to do"
+        },
+        {
+          "value": "partial",
+          "label": "Partial"
+        },
+        {
+          "value": "failed",
+          "label": "Failed"
+        },
+        {
+          "value": "unfinished",
+          "label": "No finish"
+        },
+        {
+          "value": "missed",
+          "label": "Missed"
+        }
+      ]
+    }
+  },
+  "empty_title": "No runs match",
+  "empty_text": "No run meets this filter."
+}
