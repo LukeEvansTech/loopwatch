@@ -36,4 +36,4 @@ to run it; this file holds what the code does not say.
   function in `view.py`; a phone route sends strings or null, never a code for the phone to
   word.
 - **Nothing private in the repository.** No real hostnames, loop names or tokens; tests use
-  invented loops and make secret-shaped values at run time.
+  invented loops and make secret-shaped values at runtime.

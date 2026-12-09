@@ -79,38 +79,20 @@
     {
       "type": "list",
       "ordered": false,
-      "items": [
-        "sda: fine",
-        "sdd: 91% full, growing about 1% a day"
-      ]
+      "items": ["sda: fine", "sdd: 91% full, growing about 1% a day"]
     },
     {
       "type": "table",
-      "header": [
-        "Disk",
-        "Used",
-        "Trend"
-      ],
+      "header": ["Disk", "Used", "Trend"],
       "rows": [
-        [
-          "sda",
-          "42%",
-          "flat"
-        ],
-        [
-          "sdd",
-          "91%",
-          "+1%/day"
-        ]
+        ["sda", "42%", "flat"],
+        ["sdd", "91%", "+1%/day"]
       ]
     },
     {
       "type": "list",
       "ordered": true,
-      "items": [
-        "Free space on sdd",
-        "Re-run the check"
-      ]
+      "items": ["Free space on sdd", "Re-run the check"]
     },
     {
       "type": "code",

@@ -33,10 +33,10 @@ everything escaped. Links and images stay plain text.
 
 ## Where the data comes from
 
-| Source          | What                                                        | Setting                                    |
-| --------------- | ----------------------------------------------------------- | ------------------------------------------ |
-| VictoriaLogs    | each loop's records, stream `{app="<app>",loop="<slug>"}`   | `LOOPWATCH_LOGS_URL`, `LOOPWATCH_LOGS_APP` |
-| GitHub REST API | the catalogue: `loops/<slug>/prompt.md` in one repository   | `LOOPWATCH_REPO`, `LOOPWATCH_GITHUB_TOKEN` |
+| Source          | What                                                      | Setting                                    |
+| --------------- | --------------------------------------------------------- | ------------------------------------------ |
+| VictoriaLogs    | each loop's records, stream `{app="<app>",loop="<slug>"}` | `LOOPWATCH_LOGS_URL`, `LOOPWATCH_LOGS_APP` |
+| GitHub REST API | the catalogue: `loops/<slug>/prompt.md` in one repository | `LOOPWATCH_REPO`, `LOOPWATCH_GITHUB_TOKEN` |
 
 From each prompt file only the `Schedule:` line (a five-field cron line, UTC) and the
 `Purpose:` line are kept. The prompt itself is never stored or shown. The catalogue is
@@ -45,17 +45,17 @@ repository's contents and nothing else.
 
 ## Settings
 
-| Name                      | Default       | What                                                          |
-| ------------------------- | ------------- | ------------------------------------------------------------- |
-| `LOOPWATCH_LOGS_URL`      |               | base address of the log store                                 |
-| `LOOPWATCH_LOGS_APP`      | `loops`       | the `app` label the loops' records carry                      |
-| `LOOPWATCH_REPO`          |               | `owner/name` of the catalogue repository                      |
-| `LOOPWATCH_GITHUB_TOKEN`  |               | read-only token for that repository                           |
-| `LOOPWATCH_PUBLIC_URL`    |               | the address people open; its host is always served            |
-| `LOOPWATCH_ALLOWED_HOSTS` |               | other host names to serve, comma separated                    |
-| `LOOPWATCH_TZ`            | `UTC`         | the time zone times are shown in                              |
-| `LOOPWATCH_SCHEDULE`      | `*/5 * * * *` | when the app reads the log store                              |
-| `LOOPWATCH_DATA`          | `./data`      | where the database lives                                      |
+| Name                      | Default       | What                                               |
+| ------------------------- | ------------- | -------------------------------------------------- |
+| `LOOPWATCH_LOGS_URL`      |               | base address of the log store                      |
+| `LOOPWATCH_LOGS_APP`      | `loops`       | the `app` label the loops' records carry           |
+| `LOOPWATCH_REPO`          |               | `owner/name` of the catalogue repository           |
+| `LOOPWATCH_GITHUB_TOKEN`  |               | read-only token for that repository                |
+| `LOOPWATCH_PUBLIC_URL`    |               | the address people open; its host is always served |
+| `LOOPWATCH_ALLOWED_HOSTS` |               | other hostnames to serve, comma separated          |
+| `LOOPWATCH_TZ`            | `UTC`         | the time zone times are shown in                   |
+| `LOOPWATCH_SCHEDULE`      | `*/5 * * * *` | when the app reads the log store                   |
+| `LOOPWATCH_DATA`          | `./data`      | where the database lives                           |
 
 ## For a phone app
 
