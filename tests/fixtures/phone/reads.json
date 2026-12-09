@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "trigger": "schedule",
+      "started_at": "2026-01-02T11:55:00Z",
+      "finished_at": "2026-01-02T11:55:02Z",
+      "status": "success",
+      "listings": 19,
+      "alerts": "",
+      "error": null,
+      "sources": [
+        {
+          "name": "catalogue",
+          "count": 5,
+          "error": null,
+          "seconds": 1.2,
+          "partial": false
+        },
+        {
+          "name": "loop records",
+          "count": 14,
+          "error": null,
+          "seconds": 0.4,
+          "partial": false
+        }
+      ],
+      "state_label": "Succeeded",
+      "tone": "ok",
+      "summary": "19 records read."
+    }
+  ],
+  "page": 1,
+  "pages": 1,
+  "per_page": 50,
+  "total": 1
+}

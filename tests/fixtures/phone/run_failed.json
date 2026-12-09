@@ -1,0 +1,48 @@
+{
+  "id": 4,
+  "path": "/runs/4",
+  "loop": "mail-poll",
+  "loop_path": "/loops/mail-poll",
+  "outcome": "failed",
+  "outcome_label": "Failed",
+  "tone": "bad",
+  "summary": "Mailbox refused the sign-in.",
+  "started_label": "Started",
+  "started_at": "2026-01-02T11:45:00Z",
+  "started_text": "Fri 2 Jan 2026, 11:45",
+  "took_text": "40 s",
+  "needs_human": null,
+  "has_report": false,
+  "finished_at": "2026-01-02T11:45:40Z",
+  "lines": [
+    {
+      "label": "Started",
+      "value": "Fri 2 Jan 2026, 11:45"
+    },
+    {
+      "label": "Finished",
+      "value": "Fri 2 Jan 2026, 11:45"
+    },
+    {
+      "label": "Took",
+      "value": "40 s"
+    },
+    {
+      "label": "Sources blocked",
+      "value": "inbox: sign-in refused; calendar: not reached"
+    },
+    {
+      "label": "Note",
+      "value": "downgraded from changed: blocked sources"
+    },
+    {
+      "label": "Model",
+      "value": "model-large"
+    }
+  ],
+  "needs_title": "Needs you",
+  "state_title": "Saved state",
+  "state_rows": [],
+  "report_title": "Report",
+  "report_blocks": []
+}

@@ -1,0 +1,124 @@
+"""The JSON a phone app reads. Each answer is compared whole with a file in
+``fixtures/phone/``, which is also what the phone app's own tests decode; and each is the
+same data the page prints, so the two cannot word a thing differently."""
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+from loopwatch import web
+
+from .conftest import HOST
+
+FIXTURES = Path(__file__).parent / "fixtures" / "phone"
+ROUTES = {
+    "needs": "/api/v1/needs",
+    "loops": "/api/v1/loops",
+    "loop": "/api/v1/loops/cert-watch",
+    "runs": "/api/v1/runs?loop=disk-health",
+    "run": "/api/v1/runs/2",
+    "run_failed": "/api/v1/runs/4",
+    "reads": "/api/v1/reads",
+    "status": "/api/v1/status",
+}
+
+
+@pytest.fixture
+def client(made, monkeypatch):
+    coming = dt.datetime(2026, 1, 2, 12, 5, tzinfo=dt.timezone.utc)
+    monkeypatch.setattr(web, "next_read", lambda _s: coming)
+    return made[0]
+
+
+@pytest.mark.parametrize("name", sorted(ROUTES))
+def test_each_route_answers_its_fixture(client, name):
+    got = client.get(ROUTES[name])
+    assert got.status_code == 200
+    file = FIXTURES / f"{name}.json"
+    # To accept a deliberate change: delete the file, run once, read the new file, commit it.
+    if not file.exists():
+        file.write_text(json.dumps(got.json(), indent=2, ensure_ascii=False) + "\n", "utf-8")
+    assert got.json() == json.loads(file.read_text("utf-8"))
+
+
+def strings(value):
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from strings(v)
+    elif isinstance(value, str):
+        yield value
+
+
+def test_the_report_goes_out_as_blocks_of_plain_text(client):
+    blocks = client.get("/api/v1/runs/2").json()["report_blocks"]
+    assert [b["type"] for b in blocks] == [
+        "heading", "paragraph", "heading", "list", "table", "list", "code", "paragraph",
+    ]  # fmt: skip
+    assert blocks[3] == {
+        "type": "list",
+        "ordered": False,
+        "items": ["sda: fine", "sdd: 91% full, growing about 1% a day"],
+    }
+    assert blocks[4]["header"] == ["Disk", "Used", "Trend"] and blocks[4]["rows"][1][1] == "91%"
+    # A link stays the text the loop wrote: the phone is given nothing to open.
+    assert blocks[7]["text"].startswith("See [the runbook](https://example.test/runbook) <b>")
+
+
+def test_page_and_phone_say_the_same_words(client):
+    page = client.get("/runs/2").text
+    run = client.get("/api/v1/runs/2").json()
+    for line in run["lines"] + run["state_rows"]:
+        assert f"<dt>{line['label']}</dt><dd>{line['value']}</dd>" in page
+    assert run["outcome_label"] in page and run["report_title"] in page
+    loops = client.get("/loops").text
+    for item in client.get("/api/v1/loops").json()["items"]:
+        assert item["state_label"] in loops and (item["schedule_text"] or "") in loops
+
+
+def test_every_time_has_its_words_beside_it(client):
+    for item in client.get("/api/v1/loops").json()["items"]:
+        for key in ("last_run", "last_success", "next_due"):
+            assert (item[f"{key}_at"] is None) == (item[f"{key}_text"] is None)
+
+
+def test_runs_take_the_pages_filters_and_page_number(client):
+    got = client.get("/api/v1/runs?outcome=missed").json()
+    assert (got["total"], got["items"][0]["outcome_label"]) == (1, "Missed")
+    assert got["count_text"] == "1 run" and got["filters"]["outcome"]["current"] == "missed"
+    assert client.get("/api/v1/runs?page=9").json()["items"] == []
+    none = client.get("/api/v1/runs?loop=none-such").json()
+    assert (none["total"], none["empty_title"]) == (0, "No runs match")
+
+
+def test_refusals_are_sentences_in_the_one_error_shape(client):
+    for path, status in (
+        ("/api/v1/loops/none-such", 404),
+        ("/api/v1/runs/999", 404),
+        ("/api/v1/runs/abc", 404),
+        ("/api/v1/runs?outcome=bogus", 400),
+        ("/api/v1/runs?page=0", 400),
+        ("/api/v1/nope", 404),
+    ):
+        got = client.get(path)
+        assert got.status_code == status, path
+        assert set(got.json()) == {"error"} and got.json()["error"].endswith("."), path
+
+
+def test_the_phone_routes_are_read_only(client):
+    origin = {"Origin": f"https://{HOST}"}
+    for path in list(ROUTES.values()) + ["/api/v1/devices/abc"]:
+        for method in ("post", "put", "patch", "delete"):
+            assert getattr(client, method)(path, headers=origin).status_code in (404, 405), path
+
+
+def test_no_route_sends_the_prompt_or_a_token(client, made):
+    _, _, s = made
+    everything = " ".join(
+        text for route in ROUTES.values() for text in strings(client.get(route).json())
+    )
+    assert "prompt.md" in everything  # the link, and nothing of the file
+    assert "Schedule:" not in everything and (not s.token or s.token not in everything)

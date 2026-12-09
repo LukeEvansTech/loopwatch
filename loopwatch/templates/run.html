@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}
+{% block title %}{{ run.loop }} run{% endblock %}
+{% block main %}
+{% set sub %}{{ run.started_label }} {{ run.started_text }}{% endset %}
+{% call fkp.page_head(run.loop, level=1, sub=sub, crumbs=[("Runs", "/runs"), (run.loop, run.loop_path)], wrap=true) %}
+{{ fkp.badge(run.outcome_label, run.tone) }}
+{% endcall %}
+<section class="panel pad stack">
+  {% if run.summary %}<p class="pre">{{ run.summary }}</p>{% endif %}
+  {% if run.needs_human %}<p class="notice warn pre"><b>{{ run.needs_title }}:</b> {{ run.needs_human }}</p>{% endif %}
+  <dl class="facts">
+    {% for f in run.lines %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+  </dl>
+</section>
+{% if run.state_rows %}
+<section class="panel">
+  {{ fkp.panel_head(run.state_title) }}
+  <div class="pad"><dl class="facts">
+    {% for f in run.state_rows %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+  </dl></div>
+</section>
+{% endif %}
+{% if report %}
+<section class="panel">
+  {{ fkp.panel_head(run.report_title) }}
+  {# Built by loopwatch.markdown.html, which escapes every piece of the report itself. #}
+  <div class="pad prose">{{ report }}</div>
+</section>
+{% endif %}
+{% endblock %}

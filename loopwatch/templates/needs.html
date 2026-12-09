@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}
+{% block title %}{{ needs.title }}{% endblock %}
+{% block main %}
+{{ fkp.page_head(needs.title, needs.count if needs.count else none, "loop", level=1) }}
+{% if needs["items"] %}
+<section class="panel">
+  {% for n in needs["items"] %}
+  <div class="item"><div>
+    <b><a href="{{ fk.href(n.path) }}">{{ n.name }}</a></b>
+    <p class="pre">{{ n.needs_human }}</p>
+    <small>{{ fkp.when(n.needs_at, relative=true) }}</small>
+    <div class="row"><a class="btn" href="{{ fk.href(n.needs_path) }}">{{ n.needs_label }}</a></div>
+  </div></div>
+  {% endfor %}
+</section>
+{% else %}
+{{ fkp.empty(needs.empty_title, needs.empty_text, "Open Loops", "/loops") }}
+{% endif %}
+{% endblock %}

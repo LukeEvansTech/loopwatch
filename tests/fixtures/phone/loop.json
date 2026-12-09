@@ -1,0 +1,110 @@
+{
+  "loop": {
+    "slug": "cert-watch",
+    "name": "cert-watch",
+    "path": "/loops/cert-watch",
+    "purpose": null,
+    "state": "stale",
+    "state_label": "Stale",
+    "tone": "bad",
+    "summary": "Read 5 of 6 hosts.",
+    "last_run_at": "2026-01-02T07:00:00Z",
+    "last_run_text": "Fri 2 Jan 2026, 07:00",
+    "last_run_path": "/runs/7",
+    "last_success_at": "2025-12-30T07:02:00Z",
+    "last_success_text": "Tue 30 Dec 2025, 07:02",
+    "allowance_text": "48 h 10 min",
+    "schedule_text": "daily at 07:00 UTC",
+    "next_due_at": "2026-01-03T07:00:00Z",
+    "next_due_text": "Sat 3 Jan 2026, 07:00",
+    "prompt_label": "Prompt on GitHub",
+    "prompt_url": "https://github.com/example/loops/blob/HEAD/loops/cert-watch/prompt.md",
+    "needs_human": null,
+    "needs_at": null,
+    "needs_text": null,
+    "needs_path": null,
+    "needs_run_id": null,
+    "needs_label": "Open the run",
+    "lines": [
+      {
+        "label": "Schedule",
+        "value": "daily at 07:00 UTC"
+      },
+      {
+        "label": "Next due",
+        "value": "Sat 3 Jan 2026, 07:00"
+      },
+      {
+        "label": "Last run",
+        "value": "Fri 2 Jan 2026, 07:00"
+      },
+      {
+        "label": "Last success",
+        "value": "Tue 30 Dec 2025, 07:02"
+      },
+      {
+        "label": "Allowed between successes",
+        "value": "48 h 10 min"
+      }
+    ]
+  },
+  "runs": {
+    "items": [
+      {
+        "id": 7,
+        "path": "/runs/7",
+        "loop": "cert-watch",
+        "loop_path": "/loops/cert-watch",
+        "outcome": "partial",
+        "outcome_label": "Partial",
+        "tone": "warn",
+        "summary": "Read 5 of 6 hosts.",
+        "started_label": "Started",
+        "started_at": "2026-01-02T07:00:00Z",
+        "started_text": "Fri 2 Jan 2026, 07:00",
+        "took_text": "1 min",
+        "needs_human": null,
+        "has_report": false
+      },
+      {
+        "id": 6,
+        "path": "/runs/6",
+        "loop": "cert-watch",
+        "loop_path": "/loops/cert-watch",
+        "outcome": "missed",
+        "outcome_label": "Missed",
+        "tone": "bad",
+        "summary": "No run started at the time one was due.",
+        "started_label": "Due",
+        "started_at": "2026-01-01T07:00:00Z",
+        "started_text": "Thu 1 Jan 2026, 07:00",
+        "took_text": null,
+        "needs_human": null,
+        "has_report": false
+      },
+      {
+        "id": 5,
+        "path": "/runs/5",
+        "loop": "cert-watch",
+        "loop_path": "/loops/cert-watch",
+        "outcome": "nothing",
+        "outcome_label": "Nothing to do",
+        "tone": "ok",
+        "summary": "No certificate expires within 30 days.",
+        "started_label": "Started",
+        "started_at": "2025-12-30T07:00:00Z",
+        "started_text": "Tue 30 Dec 2025, 07:00",
+        "took_text": "2 min",
+        "needs_human": null,
+        "has_report": false
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "per_page": 50,
+    "total": 3,
+    "count_text": "3 runs"
+  },
+  "empty_title": "No runs yet",
+  "empty_text": "A run appears here once its records are read."
+}

@@ -1,0 +1,124 @@
+{
+  "id": 2,
+  "path": "/runs/2",
+  "loop": "disk-health",
+  "loop_path": "/loops/disk-health",
+  "outcome": "changed",
+  "outcome_label": "Changed",
+  "tone": "ok",
+  "summary": "sdd is at 91%: warned once.",
+  "started_label": "Started",
+  "started_at": "2026-01-02T06:00:01Z",
+  "started_text": "Fri 2 Jan 2026, 06:00",
+  "took_text": "4 min 30 s",
+  "needs_human": "Free space on sdd or approve a bigger disk.\nIt fills in about nine days.",
+  "has_report": true,
+  "finished_at": "2026-01-02T06:04:31Z",
+  "lines": [
+    {
+      "label": "Started",
+      "value": "Fri 2 Jan 2026, 06:00"
+    },
+    {
+      "label": "Finished",
+      "value": "Fri 2 Jan 2026, 06:04"
+    },
+    {
+      "label": "Took",
+      "value": "4 min 30 s"
+    },
+    {
+      "label": "Sources covered",
+      "value": "a, b"
+    },
+    {
+      "label": "Model",
+      "value": "model-large"
+    }
+  ],
+  "needs_title": "Needs you",
+  "state_title": "Saved state",
+  "state_rows": [
+    {
+      "label": "cursor",
+      "value": "2026-01-02"
+    },
+    {
+      "label": "disks.sda",
+      "value": "42"
+    },
+    {
+      "label": "disks.sdd",
+      "value": "91"
+    },
+    {
+      "label": "warned",
+      "value": "sdd"
+    },
+    {
+      "label": "retries",
+      "value": "0"
+    }
+  ],
+  "report_title": "Report",
+  "report_blocks": [
+    {
+      "type": "heading",
+      "level": 1,
+      "text": "Disk health"
+    },
+    {
+      "type": "paragraph",
+      "text": "Checked 4 disks on store-1. One is close to its limit."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Findings"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        "sda: fine",
+        "sdd: 91% full, growing about 1% a day"
+      ]
+    },
+    {
+      "type": "table",
+      "header": [
+        "Disk",
+        "Used",
+        "Trend"
+      ],
+      "rows": [
+        [
+          "sda",
+          "42%",
+          "flat"
+        ],
+        [
+          "sdd",
+          "91%",
+          "+1%/day"
+        ]
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        "Free space on sdd",
+        "Re-run the check"
+      ]
+    },
+    {
+      "type": "code",
+      "text": "/dev/sdd  3.6T  3.3T  0.3T  91% /srv/store"
+    },
+    {
+      "type": "paragraph",
+      "text": "See [the runbook](https://example.test/runbook) <b>before</b> deleting anything."
+    }
+  ]
+}
