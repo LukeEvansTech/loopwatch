@@ -296,6 +296,6 @@ def test_settings_that_would_be_written_into_a_query_or_a_link_are_checked(setti
 
 def test_facts_reads_a_schedule_inside_a_sentence_and_the_lead_paragraph_as_purpose():
     prompt = "# disk-health\n\nNightly check of the disks. Read-only.\n\n- Slug: `disk-health`.\n- Schedule: `37 1 * * *` (UTC). Runs at night.\n"
-    assert catalogue.facts(prompt) == {"schedule": "37 1 * * *", "purpose": "Nightly check of the disks. Read-only."}
+    assert catalogue.facts(prompt) == {"schedule": "37 1 * * *", "purpose": "Nightly check of the disks."}
     inline = "# mail-poll\n\n- **How often is a setting.** Schedule: `30 6,12,18 * * *` (UTC; later in summer)\n"
     assert catalogue.facts(inline) == {"schedule": "30 6,12,18 * * *", "purpose": ""}

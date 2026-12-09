@@ -45,9 +45,11 @@ def facts(prompt: str) -> dict[str, str]:
     except Exception:  # pylint: disable=broad-exception-caught
         cron = ""  # shown as a loop with no schedule, never as a wrong one
     found = _PURPOSE.search(prompt)
-    if not found:
-        found = _LEAD.search(prompt)
-    purpose = found.group(1).strip()[:PURPOSE_MAX] if found else ""
+    purpose = found.group(1).strip() if found else ""
+    if not found and (lead := _LEAD.search(prompt)):
+        # The first sentence only: the lead paragraph runs on into detail.
+        purpose = re.split(r"(?<=[.!?])\s", lead.group(1).strip(), maxsplit=1)[0]
+    purpose = purpose[:PURPOSE_MAX]
     return {"schedule": cron, "purpose": purpose}
 
 
