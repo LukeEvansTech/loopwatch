@@ -33,8 +33,8 @@ everything escaped. Links and images stay plain text.
 
 ## Where the data comes from
 
-| Source          | What                                                      | Setting                                    |
-| --------------- | --------------------------------------------------------- | ------------------------------------------ |
+| Source          | What                                                      | Setting                            |
+| --------------- | --------------------------------------------------------- | ---------------------------------- |
 | VictoriaLogs    | each loop's records, stream `{app="<app>",loop="<slug>"}` | `LOOPS_LOGS_URL`, `LOOPS_LOGS_APP` |
 | GitHub REST API | the catalogue: `loops/<slug>/prompt.md` in one repository | `LOOPS_REPO`, `LOOPS_GITHUB_TOKEN` |
 
@@ -45,8 +45,8 @@ repository's contents and nothing else.
 
 ## Settings
 
-| Name                      | Default       | What                                               |
-| ------------------------- | ------------- | -------------------------------------------------- |
+| Name                  | Default       | What                                               |
+| --------------------- | ------------- | -------------------------------------------------- |
 | `LOOPS_LOGS_URL`      |               | base address of the log store                      |
 | `LOOPS_LOGS_APP`      | `loops`       | the `app` label the loops' records carry           |
 | `LOOPS_REPO`          |               | `owner/name` of the catalogue repository           |
