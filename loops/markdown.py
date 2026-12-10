@@ -177,13 +177,17 @@ def plain(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def linked(text: str | None) -> Markup:
+def linked(text: str | None, more: bool = False) -> Markup:
     """The text escaped, each bare ``https://`` address in it a link whose words are that
-    address. The link opens in a new tab and tells the site nothing about this page."""
+    address. The link opens in a new tab and tells the site nothing about this page. With
+    ``more`` (styled text follows directly), an address running to the end of the text is left
+    as text: it may continue there, and a link must never stop part way through one."""
     text = text or ""
     out = Markup()
     at = 0
     for m in _URL.finditer(text):
+        if more and m.end() == len(text):
+            continue
         url = m.group()
         # Punctuation after the address is not part of it; a bracket closing one inside it is.
         spare = {c: url.count(c) - url.count(o) for c, o in _PAIRS.items()}
@@ -204,9 +208,10 @@ def linked(text: str | None) -> Markup:
 
 def _inline(pieces: list[Span]) -> Markup:
     out = Markup()
-    for style, text in pieces:
+    for n, (style, text) in enumerate(pieces):
         tag = _TAGS.get(style)
-        out += Markup(f"<{tag}>{{}}</{tag}>").format(text) if tag else linked(text)
+        more = n + 1 < len(pieces)
+        out += Markup(f"<{tag}>{{}}</{tag}>").format(text) if tag else linked(text, more)
     return out
 
 

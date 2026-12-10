@@ -196,3 +196,20 @@ def test_a_long_run_of_closing_brackets_is_trimmed_quickly():
     out = str(markdown.linked("https://example.test/a" + ")" * 99_000))
     assert time.monotonic() - start < 0.5
     assert 'href="https://example.test/a"' in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://attacker.example.test**.trusted.example.test**/login",
+        "https://example.test/search?q=foo*bar*baz",
+        "https://example.test/a`b`",
+    ],
+)
+def test_an_address_that_runs_into_styled_text_is_not_a_link(text):
+    assert "<a " not in str(markdown.render(text))
+
+
+def test_an_address_before_later_styled_text_is_still_a_link():
+    out = str(markdown.render("see https://example.test/a then **done**"))
+    assert 'href="https://example.test/a"' in out and "<strong>done</strong>" in out
