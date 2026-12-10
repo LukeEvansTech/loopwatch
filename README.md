@@ -29,7 +29,8 @@ A start with no finish shows as running until that allowance has passed.
 
 The report is written by an agent that may have read mail and web pages, so it is drawn from a
 small Markdown subset (headings, paragraphs, lists, bold, italics, code, tables) with
-everything escaped. Links and images stay plain text.
+everything escaped. Markdown links and images stay plain text. A bare `https://` address, in a
+report, a summary or a needs-you text, is a link that shows exactly where it goes.
 
 ## Where the data comes from
 

@@ -1,6 +1,8 @@
 """The Report renderer is a security boundary: whatever the text, the page gets only the tags
-the renderer writes itself, and never a link, an image or the report's own HTML."""
+the renderer writes itself, and never an image, the report's own HTML or a link whose words
+differ from its address."""
 
+import html
 import re
 
 import pytest
@@ -10,6 +12,7 @@ from loops import markdown
 ALLOWED = re.compile(
     r"</?(?:h3|h4|p|ul|ol|li|strong|em|code|pre|table|thead|tbody|tr|th)>"
     r'|<td(?: data-label="[^"<>]*")?>|</td>'
+    r'|<a href="(https://[^"<>\s]+)" dir="ltr" target="_blank" rel="noopener noreferrer">|</a>'
     r'|<div class="scroll" tabindex="0" role="region" aria-label="Table">|</div>'
 )
 
@@ -49,7 +52,10 @@ def test_hostile_text_gets_only_the_renderers_own_tags(text):
     out = str(markdown.render(text))
     assert all(ALLOWED.fullmatch(t) for t in tags(out)), out
     low = out.lower()
-    assert "<a" not in low and "<img" not in low and "<script" not in low
+    assert "<img" not in low and "<script" not in low
+    # Every link's words are its own address.
+    for href, words in re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', out):
+        assert href == words and href.startswith("https://")
 
 
 def test_nothing_in_any_position_passes_through_unescaped():
@@ -71,9 +77,69 @@ def test_links_and_images_stay_plain_text():
             "See [the page](https://example.test/a) and ![pic](https://example.test/p.png)."
         )
     )
+    a = '<a href="{0}" dir="ltr" target="_blank" rel="noopener noreferrer">{0}</a>'
     assert out == (
-        "<p>See [the page](https://example.test/a) and ![pic](https://example.test/p.png).</p>"
+        f"<p>See [the page]({a.format('https://example.test/a')})"
+        f" and ![pic]({a.format('https://example.test/p.png')}).</p>"
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "href"),
+    [
+        (
+            "Game £26.69 Good https://shop.example.test/itm/168915840548",
+            "https://shop.example.test/itm/168915840548",
+        ),
+        ("see https://example.test/a?b=1&c=2.", "https://example.test/a?b=1&c=2"),
+        ("(https://example.test/x) - check", "https://example.test/x"),
+        ("at https://example.test/O'Reilly's now", "https://example.test/O'Reilly's"),
+        ("'https://example.test/q'", "https://example.test/q"),
+        ("https://example.test/search?q=[python]", "https://example.test/search?q=[python]"),
+        ("[https://example.test/x]", "https://example.test/x"),
+        ("https://example.test./path", "https://example.test./path"),
+        ("Go to https://example.test.", "https://example.test"),
+        ("Open \u201chttps://example.test/report\u201d", "https://example.test/report"),
+        ("(https://example.test).", "https://example.test"),
+        (
+            "https://example.test/wiki/Function_(maths)",
+            "https://example.test/wiki/Function_(maths)",
+        ),
+        ("(see https://example.test/wiki/F_(m)).", "https://example.test/wiki/F_(m)"),
+    ],
+)
+def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
+    out = str(markdown.linked(text))
+    found = re.findall(
+        r'<a href="([^"]*)" dir="ltr" target="_blank" rel="noopener noreferrer">(.*?)</a>', out
+    )
+    assert [(html.unescape(h), html.unescape(w)) for h, w in found] == [(href, href)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "http://example.test/plain",
+        "javascript:alert(1)",
+        "xhttps://example.test",
+        "https://",
+        "https://-bad",
+        "https://good.example.test@evil.example.test/x",
+        "https://www.b\u00fccher.example.test/page",
+        "https://example.test:99999999/x",
+        "https://shop.\u4f8b\u3048.test/item",
+        "\u202ehttps://evil.example.test/tset.elpmaxe.detsurt//:sptth\u202c",
+        "see \u2067 and https://example.test/a",
+        "https://exam\u200bple.test/a",
+        "https://user:password@evil.example.test/path",
+        '<a href="https:">x</a>',
+        "`https://example.test/in-code`",
+        None,
+    ],
+)
+def test_nothing_else_becomes_a_link(text):
+    out = str(markdown.render(text) if text and text.startswith("`") else markdown.linked(text))
+    assert "<a " not in out
 
 
 def test_the_subset_is_rendered():
@@ -124,3 +190,44 @@ def test_empty_and_odd_input_never_raises():
         markdown.plain(markdown.blocks(text))
         markdown.render(text)
     assert len(markdown.blocks("a\n\n" * 5000)) == markdown.MAX_BLOCKS
+
+
+def test_a_long_run_of_closing_brackets_is_trimmed_quickly():
+    import time
+
+    start = time.monotonic()
+    out = str(markdown.linked("https://example.test/a" + ")" * 99_000))
+    assert time.monotonic() - start < 0.5
+    assert 'href="https://example.test/a"' in out
+    start = time.monotonic()
+    markdown.render("[a](https://x.example.test/a)" * 3000 + "**done**")
+    assert time.monotonic() - start < 0.5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://attacker.example.test**.trusted.example.test**/login",
+        "https://attacker.example.test.**trusted.example.test**/login",
+        "https://trusted.example.test/**docs**?next=https://other.example.test/file",
+        "**https://trusted.example.test/**https://other.example.test/file",
+        "https://attacker.example.test)*.trusted.example.test*",
+        "https://example.test/search?q=foo*bar*baz",
+        "https://example.test/a`b`",
+    ],
+)
+def test_an_address_that_runs_into_styled_text_is_not_a_link(text):
+    assert "<a " not in str(markdown.render(text))
+
+
+def test_an_address_before_later_styled_text_is_still_a_link():
+    out = str(markdown.render("see https://example.test/a then **done**"))
+    assert 'href="https://example.test/a"' in out and "<strong>done</strong>" in out
+
+
+def test_adjacent_markdown_links_are_two_links():
+    out = str(markdown.linked("[one](https://a.example.test/one)[two](https://b.example.test/two)"))
+    assert re.findall(r'href="([^"]*)"', out) == [
+        "https://a.example.test/one",
+        "https://b.example.test/two",
+    ]

@@ -83,9 +83,13 @@ def test_a_runs_page_shows_its_facts_state_rows_and_report(made):
         "<dt>disks.sdd</dt><dd>91</dd>" in page.text and "<dt>warned</dt><dd>sdd</dd>" in page.text
     )
     assert "<h3>Disk health</h3>" in page.text and "<strong>4 disks</strong>" in page.text
-    # The report's link and its HTML are text, not markup.
-    assert "[the runbook](https://example.test/runbook) &lt;b&gt;before&lt;/b&gt;" in page.text
-    assert 'example.test/runbook"' not in page.text
+    # The report's HTML is text; its Markdown link keeps its words as text, and only the
+    # address itself is a link, to exactly what it shows.
+    assert "&lt;b&gt;before&lt;/b&gt;" in page.text
+    assert (
+        '[the runbook](<a href="https://example.test/runbook" dir="ltr" target="_blank"'
+        ' rel="noopener noreferrer">https://example.test/runbook</a>)' in page.text
+    )
     failed = text(client.get("/runs/4"))
     assert "inbox: sign-in refused; calendar: not reached" in failed
     assert "downgraded from changed: blocked sources" in failed
