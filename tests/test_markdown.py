@@ -12,7 +12,7 @@ from loops import markdown
 ALLOWED = re.compile(
     r"</?(?:h3|h4|p|ul|ol|li|strong|em|code|pre|table|thead|tbody|tr|th)>"
     r'|<td(?: data-label="[^"<>]*")?>|</td>'
-    r'|<a href="(https://[^"<>\s]+)" target="_blank" rel="noopener noreferrer">|</a>'
+    r'|<a href="(https://[^"<>\s]+)" dir="ltr" target="_blank" rel="noopener noreferrer">|</a>'
     r'|<div class="scroll" tabindex="0" role="region" aria-label="Table">|</div>'
 )
 
@@ -77,7 +77,7 @@ def test_links_and_images_stay_plain_text():
             "See [the page](https://example.test/a) and ![pic](https://example.test/p.png)."
         )
     )
-    a = '<a href="{0}" target="_blank" rel="noopener noreferrer">{0}</a>'
+    a = '<a href="{0}" dir="ltr" target="_blank" rel="noopener noreferrer">{0}</a>'
     assert out == (
         f"<p>See [the page]({a.format('https://example.test/a')})"
         f" and ![pic]({a.format('https://example.test/p.png')}).</p>"
@@ -111,7 +111,7 @@ def test_links_and_images_stay_plain_text():
 def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
     out = str(markdown.linked(text))
     found = re.findall(
-        r'<a href="([^"]*)" target="_blank" rel="noopener noreferrer">(.*?)</a>', out
+        r'<a href="([^"]*)" dir="ltr" target="_blank" rel="noopener noreferrer">(.*?)</a>', out
     )
     assert [(html.unescape(h), html.unescape(w)) for h, w in found] == [(href, href)]
 
@@ -128,6 +128,9 @@ def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
         "https://www.b\u00fccher.example.test/page",
         "https://example.test:99999999/x",
         "https://shop.\u4f8b\u3048.test/item",
+        "\u202ehttps://evil.example.test/tset.elpmaxe.detsurt//:sptth\u202c",
+        "see \u2067 and https://example.test/a",
+        "https://exam\u200bple.test/a",
         "https://user:password@evil.example.test/path",
         '<a href="https:">x</a>',
         "`https://example.test/in-code`",
@@ -215,3 +218,11 @@ def test_an_address_that_runs_into_styled_text_is_not_a_link(text):
 def test_an_address_before_later_styled_text_is_still_a_link():
     out = str(markdown.render("see https://example.test/a then **done**"))
     assert 'href="https://example.test/a"' in out and "<strong>done</strong>" in out
+
+
+def test_adjacent_markdown_links_are_two_links():
+    out = str(markdown.linked("[one](https://a.example.test/one)[two](https://b.example.test/two)"))
+    assert re.findall(r'href="([^"]*)"', out) == [
+        "https://a.example.test/one",
+        "https://b.example.test/two",
+    ]

@@ -34,9 +34,11 @@ _TAGS = {"bold": "strong", "italic": "em", "code": "code"}
 _URL = re.compile(
     r"https://(?>[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?:\.(?=[:/?#]))?(?>(?::\d{1,5})?)"
     # Then a path, or nothing but closing punctuation up to a space or the end of the text.
-    r"(?:[/?#][^\s<>\"`]*|(?=[.,;:!?)\]}*'\"`<>\u201d\u2019\u00bb]*(?:\s|$)))"
+    r"(?:[/?#](?:(?!\)\[|\]\()[^\s<>\"`])*|(?=[.,;:!?)\]}*'\"`<>\u201d\u2019\u00bb]*(?:\s|$)))"
 )
 _TRAIL = ".,;:!?)]}*'\u201d\u2019\u00bb"
+# Characters that reorder or hide text: with one anywhere in a text, nothing in it is a link.
+_HIDDEN = re.compile("[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]")
 _PAIRS = {")": "(", "]": "["}
 MAX_BLOCKS = 2000  # a report is at most 100,000 bytes; this only bounds a hostile one
 
@@ -183,6 +185,8 @@ def linked(text: str | None, more: bool = False) -> Markup:
     ``more`` (styled text follows directly), an address with no space after it is left as
     text: it may continue there, and a link must never stop part way through one."""
     text = text or ""
+    if _HIDDEN.search(text):
+        return escape(text)
     out = Markup()
     at = 0
     for m in _URL.finditer(text):
@@ -203,7 +207,9 @@ def linked(text: str | None, more: bool = False) -> Markup:
         if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "@/"):
             continue
         out += escape(text[at : m.start()])
-        out += Markup('<a href="{0}" target="_blank" rel="noopener noreferrer">{0}</a>').format(url)
+        out += Markup(
+            '<a href="{0}" dir="ltr" target="_blank" rel="noopener noreferrer">{0}</a>'
+        ).format(url)
         at = m.start() + len(url)
     return out + escape(text[at:])
 

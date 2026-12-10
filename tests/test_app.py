@@ -87,7 +87,7 @@ def test_a_runs_page_shows_its_facts_state_rows_and_report(made):
     # address itself is a link, to exactly what it shows.
     assert "&lt;b&gt;before&lt;/b&gt;" in page.text
     assert (
-        '[the runbook](<a href="https://example.test/runbook" target="_blank"'
+        '[the runbook](<a href="https://example.test/runbook" dir="ltr" target="_blank"'
         ' rel="noopener noreferrer">https://example.test/runbook</a>)' in page.text
     )
     failed = text(client.get("/runs/4"))
