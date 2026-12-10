@@ -29,8 +29,11 @@ _DIVIDER = re.compile(r"\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 _INLINE = re.compile(r"`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*)\*")
 _TAGS = {"bold": "strong", "italic": "em", "code": "code"}
 # https only, a plain ASCII host with no user part, so the address shown is where the link goes.
+# The host is matched whole (atomic) and must end where an address can end, so a name this
+# does not accept (non-ASCII, a user part) is no link at all, never a link to its first part.
 _URL = re.compile(
-    r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#][^\s<>\"'`]*)?"
+    r"https://(?>[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?>(?::\d{1,5})?)"
+    r"(?:[/?#][^\s<>\"'`]*|(?=[\s<>\"'`.,;:!?)\]}*]|$))"
 )
 _TRAIL = ".,;:!?)]}*"
 MAX_BLOCKS = 2000  # a report is at most 100,000 bytes; this only bounds a hostile one
@@ -181,8 +184,11 @@ def linked(text: str | None) -> Markup:
     for m in _URL.finditer(text):
         url = m.group()
         # Punctuation after the address is not part of it; a ")" that closes a "(" inside it is.
-        while url[-1] in _TRAIL and not (url[-1] == ")" and url.count("(") >= url.count(")")):
-            url = url[:-1]
+        end, spare = len(url), url.count(")") - url.count("(")
+        while url[end - 1] in _TRAIL and (url[end - 1] != ")" or spare > 0):
+            spare -= url[end - 1] == ")"
+            end -= 1
+        url = url[:end]
         # An address glued to the end of a word (xhttps://, user@https://) is left as text.
         if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "@/"):
             continue

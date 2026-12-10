@@ -97,7 +97,6 @@ def test_links_and_images_stay_plain_text():
             "https://example.test/wiki/Function_(maths)",
         ),
         ("(see https://example.test/wiki/F_(m)).", "https://example.test/wiki/F_(m)"),
-        ("https://good.example.test@evil.example.test/x", "https://good.example.test"),
     ],
 )
 def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
@@ -116,6 +115,9 @@ def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
         "xhttps://example.test",
         "https://",
         "https://-bad",
+        "https://good.example.test@evil.example.test/x",
+        "https://www.b\u00fccher.example.test/page",
+        "https://example.test:99999999/x",
         '<a href="https:">x</a>',
         "`https://example.test/in-code`",
         None,
@@ -174,3 +176,12 @@ def test_empty_and_odd_input_never_raises():
         markdown.plain(markdown.blocks(text))
         markdown.render(text)
     assert len(markdown.blocks("a\n\n" * 5000)) == markdown.MAX_BLOCKS
+
+
+def test_a_long_run_of_closing_brackets_is_trimmed_quickly():
+    import time
+
+    start = time.monotonic()
+    out = str(markdown.linked("https://example.test/a" + ")" * 99_000))
+    assert time.monotonic() - start < 0.5
+    assert 'href="https://example.test/a"' in out
