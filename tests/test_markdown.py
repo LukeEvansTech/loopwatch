@@ -2,6 +2,7 @@
 the renderer writes itself, and never an image, the report's own HTML or a link whose words
 differ from its address."""
 
+import html
 import re
 
 import pytest
@@ -92,6 +93,12 @@ def test_links_and_images_stay_plain_text():
         ),
         ("see https://example.test/a?b=1&c=2.", "https://example.test/a?b=1&c=2"),
         ("(https://example.test/x) - check", "https://example.test/x"),
+        ("at https://example.test/O'Reilly's now", "https://example.test/O'Reilly's"),
+        ("'https://example.test/q'", "https://example.test/q"),
+        ("https://example.test/search?q=[python]", "https://example.test/search?q=[python]"),
+        ("[https://example.test/x]", "https://example.test/x"),
+        ("https://example.test./path", "https://example.test./path"),
+        ("Go to https://example.test.", "https://example.test"),
         (
             "https://example.test/wiki/Function_(maths)",
             "https://example.test/wiki/Function_(maths)",
@@ -104,7 +111,7 @@ def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
     found = re.findall(
         r'<a href="([^"]*)" target="_blank" rel="noopener noreferrer">(.*?)</a>', out
     )
-    assert [(h.replace("&amp;", "&"), w.replace("&amp;", "&")) for h, w in found] == [(href, href)]
+    assert [(html.unescape(h), html.unescape(w)) for h, w in found] == [(href, href)]
 
 
 @pytest.mark.parametrize(
