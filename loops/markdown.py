@@ -33,9 +33,10 @@ _TAGS = {"bold": "strong", "italic": "em", "code": "code"}
 # does not accept (non-ASCII, a user part) is no link at all, never a link to its first part.
 _URL = re.compile(
     r"https://(?>[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?:\.(?=[:/?#]))?(?>(?::\d{1,5})?)"
-    r"(?:[/?#][^\s<>\"`]*|(?=[\s<>\"'`.,;:!?)\]}*]|$))"
+    # Then a path, or nothing but closing punctuation up to a space or the end of the text.
+    r"(?:[/?#][^\s<>\"`]*|(?=[.,;:!?)\]}*'\"`<>\u201d\u2019\u00bb]*(?:\s|$)))"
 )
-_TRAIL = ".,;:!?)]}*'"
+_TRAIL = ".,;:!?)]}*'\u201d\u2019\u00bb"
 _PAIRS = {")": "(", "]": "["}
 MAX_BLOCKS = 2000  # a report is at most 100,000 bytes; this only bounds a hostile one
 

@@ -99,6 +99,8 @@ def test_links_and_images_stay_plain_text():
         ("[https://example.test/x]", "https://example.test/x"),
         ("https://example.test./path", "https://example.test./path"),
         ("Go to https://example.test.", "https://example.test"),
+        ("Open \u201chttps://example.test/report\u201d", "https://example.test/report"),
+        ("(https://example.test).", "https://example.test"),
         (
             "https://example.test/wiki/Function_(maths)",
             "https://example.test/wiki/Function_(maths)",
@@ -125,6 +127,8 @@ def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
         "https://good.example.test@evil.example.test/x",
         "https://www.b\u00fccher.example.test/page",
         "https://example.test:99999999/x",
+        "https://shop.\u4f8b\u3048.test/item",
+        "https://user:password@evil.example.test/path",
         '<a href="https:">x</a>',
         "`https://example.test/in-code`",
         None,
