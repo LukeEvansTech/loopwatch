@@ -180,14 +180,12 @@ def plain(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def linked(text: str | None, more: bool = False) -> Markup:
     """The text escaped, each bare ``https://`` address in it a link whose words are that
     address. The link opens in a new tab and tells the site nothing about this page. With
-    ``more`` (styled text follows directly), an address running to the end of the text is left
-    as text: it may continue there, and a link must never stop part way through one."""
+    ``more`` (styled text follows directly), an address with no space after it is left as
+    text: it may continue there, and a link must never stop part way through one."""
     text = text or ""
     out = Markup()
     at = 0
     for m in _URL.finditer(text):
-        if more and m.end() == len(text):
-            continue
         url = m.group()
         # Punctuation after the address is not part of it; a bracket closing one inside it is.
         spare = {c: url.count(c) - url.count(o) for c, o in _PAIRS.items()}
@@ -197,6 +195,10 @@ def linked(text: str | None, more: bool = False) -> Markup:
                 spare[url[end - 1]] -= 1
             end -= 1
         url = url[:end]
+        # Styled text follows this piece: without a space in between, it reads as part of
+        # the address, so the address is left as text.
+        if more and not any(c.isspace() for c in text[m.start() + end :]):
+            continue
         # An address glued to the end of a word (xhttps://, user@https://) is left as text.
         if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "@/"):
             continue
