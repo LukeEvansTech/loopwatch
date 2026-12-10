@@ -21,7 +21,8 @@ fi
 root="$(git rev-parse --show-toplevel)"
 cluster="${CLUSTER:-$root/../talos-cluster}"
 slug="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
-app="${slug#*/}"
+# The app is "loops" on the cluster; only the repository and image keep the older name.
+app="loops"
 image="ghcr.io/$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')"
 tag="v$version"
 manifest="kubernetes/apps/custom/$app/app/helmrelease.yaml"
