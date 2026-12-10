@@ -92,6 +92,11 @@ def test_links_and_images_stay_plain_text():
         ),
         ("see https://example.test/a?b=1&c=2.", "https://example.test/a?b=1&c=2"),
         ("(https://example.test/x) - check", "https://example.test/x"),
+        (
+            "https://example.test/wiki/Function_(maths)",
+            "https://example.test/wiki/Function_(maths)",
+        ),
+        ("(see https://example.test/wiki/F_(m)).", "https://example.test/wiki/F_(m)"),
         ("https://good.example.test@evil.example.test/x", "https://good.example.test"),
     ],
 )

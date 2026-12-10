@@ -179,7 +179,10 @@ def linked(text: str | None) -> Markup:
     out = Markup()
     at = 0
     for m in _URL.finditer(text):
-        url = m.group().rstrip(_TRAIL)
+        url = m.group()
+        # Punctuation after the address is not part of it; a ")" that closes a "(" inside it is.
+        while url[-1] in _TRAIL and not (url[-1] == ")" and url.count("(") >= url.count(")")):
+            url = url[:-1]
         # An address glued to the end of a word (xhttps://, user@https://) is left as text.
         if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "@/"):
             continue
