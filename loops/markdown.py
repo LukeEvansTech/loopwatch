@@ -179,7 +179,7 @@ def plain(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def linked(text: str | None, more: bool = False) -> Markup:
+def linked(text: str | None, more: bool = False, after: bool = False) -> Markup:
     """The text escaped, each bare ``https://`` address in it a link whose words are that
     address. The link opens in a new tab and tells the site nothing about this page. With
     ``more`` (styled text follows directly), an address with no space after it is left as
@@ -203,6 +203,9 @@ def linked(text: str | None, more: bool = False) -> Markup:
         # the address, so the address is left as text.
         if more and not any(c.isspace() for c in text[m.start() + end :]):
             continue
+        # The same on the other side: styled text just before it may be the address's start.
+        if after and not any(c.isspace() for c in text[: m.start()]):
+            continue
         # An address glued to the end of a word (xhttps://, user@https://) is left as text.
         if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "@/"):
             continue
@@ -219,7 +222,7 @@ def _inline(pieces: list[Span]) -> Markup:
     for n, (style, text) in enumerate(pieces):
         tag = _TAGS.get(style)
         more = n + 1 < len(pieces)
-        out += Markup(f"<{tag}>{{}}</{tag}>").format(text) if tag else linked(text, more)
+        out += Markup(f"<{tag}>{{}}</{tag}>").format(text) if tag else linked(text, more, n > 0)
     return out
 
 

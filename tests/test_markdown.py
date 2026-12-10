@@ -206,6 +206,8 @@ def test_a_long_run_of_closing_brackets_is_trimmed_quickly():
     [
         "https://attacker.example.test**.trusted.example.test**/login",
         "https://attacker.example.test.**trusted.example.test**/login",
+        "https://trusted.example.test/**docs**?next=https://other.example.test/file",
+        "**https://trusted.example.test/**https://other.example.test/file",
         "https://attacker.example.test)*.trusted.example.test*",
         "https://example.test/search?q=foo*bar*baz",
         "https://example.test/a`b`",
