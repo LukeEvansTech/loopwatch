@@ -199,6 +199,9 @@ def test_a_long_run_of_closing_brackets_is_trimmed_quickly():
     out = str(markdown.linked("https://example.test/a" + ")" * 99_000))
     assert time.monotonic() - start < 0.5
     assert 'href="https://example.test/a"' in out
+    start = time.monotonic()
+    markdown.render("[a](https://x.example.test/a)" * 3000 + "**done**")
+    assert time.monotonic() - start < 0.5
 
 
 @pytest.mark.parametrize(

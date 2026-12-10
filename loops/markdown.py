@@ -189,6 +189,9 @@ def linked(text: str | None, more: bool = False, after: bool = False) -> Markup:
         return escape(text)
     out = Markup()
     at = 0
+    # Where the first and last spaces are (-1: none), found once however many addresses follow.
+    gaps = [m.start() for m in re.finditer(r"\s", text)] if more or after else []
+    first, last = (gaps[0], gaps[-1]) if gaps else (-1, -1)
     for m in _URL.finditer(text):
         url = m.group()
         # Punctuation after the address is not part of it; a bracket closing one inside it is.
@@ -201,10 +204,10 @@ def linked(text: str | None, more: bool = False, after: bool = False) -> Markup:
         url = url[:end]
         # Styled text follows this piece: without a space in between, it reads as part of
         # the address, so the address is left as text.
-        if more and not any(c.isspace() for c in text[m.start() + end :]):
+        if more and last < m.start() + end:
             continue
         # The same on the other side: styled text just before it may be the address's start.
-        if after and not any(c.isspace() for c in text[: m.start()]):
+        if after and not 0 <= first < m.start():
             continue
         # An address glued to the end of a word (xhttps://, user@https://) is left as text.
         if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "@/"):
