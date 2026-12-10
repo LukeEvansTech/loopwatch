@@ -9,7 +9,7 @@
   <dl class="facts">
     {% for f in facts %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
   </dl>
-  {% if loop.needs_human %}<p class="pre"><b>{{ needs_title }}:</b> {{ loop.needs_human }}</p>{% endif %}
+  {% if loop.needs_human %}<p class="pre"><b>{{ needs_title }}:</b> {{ loop.needs_human | linked }}</p>{% endif %}
 </section>
 {{ fkp.page_head("Runs", runs.total, "run", sep=true) }}
 {% if runs["items"] %}

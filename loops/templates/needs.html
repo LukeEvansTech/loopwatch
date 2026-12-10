@@ -7,7 +7,7 @@
   {% for n in needs["items"] %}
   <div class="item"><div>
     <b><a href="{{ fk.href(n.path) }}">{{ n.name }}</a></b>
-    <p class="pre">{{ n.needs_human }}</p>
+    <p class="pre">{{ n.needs_human | linked }}</p>
     <small>{{ fkp.when(n.needs_at, relative=true) }}</small>
     <div class="row"><a class="btn" href="{{ fk.href(n.needs_path) }}">{{ n.needs_label }}</a></div>
   </div></div>

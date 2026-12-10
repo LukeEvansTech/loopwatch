@@ -3,9 +3,12 @@ was written by a model that read outside mail and web pages, so nothing in it is
 
 Only a small subset of Markdown is read: headings, paragraphs, lists, bold, italics, inline
 code, code blocks and tables. Everything else stays as the characters that were written: a
-link or an image is shown as its source text, never as ``<a>`` or ``<img>``, and HTML in the
-text is escaped. ``html`` builds every tag itself from a fixed list and escapes every piece
-of the report, so no markup of the report's own can reach the page.
+Markdown link or an image is shown as its source text, never as ``<img>`` or a link with words
+of its own, and HTML in the text is escaped. ``html`` builds every tag itself from a fixed
+list and escapes every piece of the report, so no markup of the report's own can reach the page.
+
+The one link written is for a bare ``https://`` address (``linked``): its words are the address
+itself, so what is clicked is what is read.
 """
 
 from __future__ import annotations
@@ -25,6 +28,9 @@ _DIVIDER = re.compile(r"\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 # Asterisks only: an underscore is far more often part of a name (max_age_s) than emphasis.
 _INLINE = re.compile(r"`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*)\*")
 _TAGS = {"bold": "strong", "italic": "em", "code": "code"}
+# https only, a plain ASCII host with no user part, so the address shown is where the link goes.
+_URL = re.compile(r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#][^\s<>\"'`]*)?")
+_TRAIL = ".,;:!?)]}*"
 MAX_BLOCKS = 2000  # a report is at most 100,000 bytes; this only bounds a hostile one
 
 
@@ -164,11 +170,28 @@ def plain(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def linked(text: str | None) -> Markup:
+    """The text escaped, each bare ``https://`` address in it a link whose words are that
+    address. The link opens in a new tab and tells the site nothing about this page."""
+    text = text or ""
+    out = Markup()
+    at = 0
+    for m in _URL.finditer(text):
+        url = m.group().rstrip(_TRAIL)
+        # An address glued to the end of a word (xhttps://, user@https://) is left as text.
+        if m.start() and (text[m.start() - 1].isalnum() or text[m.start() - 1] in "@/"):
+            continue
+        out += escape(text[at : m.start()])
+        out += Markup('<a href="{0}" target="_blank" rel="noopener noreferrer">{0}</a>').format(url)
+        at = m.start() + len(url)
+    return out + escape(text[at:])
+
+
 def _inline(pieces: list[Span]) -> Markup:
     out = Markup()
     for style, text in pieces:
         tag = _TAGS.get(style)
-        out += Markup(f"<{tag}>{{}}</{tag}>").format(text) if tag else escape(text)
+        out += Markup(f"<{tag}>{{}}</{tag}>").format(text) if tag else linked(text)
     return out
 
 

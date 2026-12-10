@@ -1,5 +1,6 @@
 """The Report renderer is a security boundary: whatever the text, the page gets only the tags
-the renderer writes itself, and never a link, an image or the report's own HTML."""
+the renderer writes itself, and never an image, the report's own HTML or a link whose words
+differ from its address."""
 
 import re
 
@@ -10,6 +11,7 @@ from loops import markdown
 ALLOWED = re.compile(
     r"</?(?:h3|h4|p|ul|ol|li|strong|em|code|pre|table|thead|tbody|tr|th)>"
     r'|<td(?: data-label="[^"<>]*")?>|</td>'
+    r'|<a href="(https://[^"<>\s]+)" target="_blank" rel="noopener noreferrer">|</a>'
     r'|<div class="scroll" tabindex="0" role="region" aria-label="Table">|</div>'
 )
 
@@ -49,7 +51,10 @@ def test_hostile_text_gets_only_the_renderers_own_tags(text):
     out = str(markdown.render(text))
     assert all(ALLOWED.fullmatch(t) for t in tags(out)), out
     low = out.lower()
-    assert "<a" not in low and "<img" not in low and "<script" not in low
+    assert "<img" not in low and "<script" not in low
+    # Every link's words are its own address.
+    for href, words in re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', out):
+        assert href == words and href.startswith("https://")
 
 
 def test_nothing_in_any_position_passes_through_unescaped():
@@ -71,9 +76,44 @@ def test_links_and_images_stay_plain_text():
             "See [the page](https://example.test/a) and ![pic](https://example.test/p.png)."
         )
     )
+    a = '<a href="{0}" target="_blank" rel="noopener noreferrer">{0}</a>'
     assert out == (
-        "<p>See [the page](https://example.test/a) and ![pic](https://example.test/p.png).</p>"
+        f"<p>See [the page]({a.format('https://example.test/a')})"
+        f" and ![pic]({a.format('https://example.test/p.png')}).</p>"
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "href"),
+    [
+        ("Game £26.69 Good https://shop.example.test/itm/168915840548", "https://shop.example.test/itm/168915840548"),
+        ("see https://example.test/a?b=1&c=2.", "https://example.test/a?b=1&c=2"),
+        ("(https://example.test/x) - check", "https://example.test/x"),
+        ("https://good.example.test@evil.example.test/x", "https://good.example.test"),
+    ],
+)
+def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
+    out = str(markdown.linked(text))
+    found = re.findall(r'<a href="([^"]*)" target="_blank" rel="noopener noreferrer">(.*?)</a>', out)
+    assert [(h.replace("&amp;", "&"), w.replace("&amp;", "&")) for h, w in found] == [(href, href)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "http://example.test/plain",
+        "javascript:alert(1)",
+        "xhttps://example.test",
+        "https://",
+        "https://-bad",
+        '<a href="https:">x</a>',
+        "`https://example.test/in-code`",
+        None,
+    ],
+)
+def test_nothing_else_becomes_a_link(text):
+    out = str(markdown.render(text) if text and text.startswith("`") else markdown.linked(text))
+    assert "<a " not in out
 
 
 def test_the_subset_is_rendered():

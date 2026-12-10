@@ -75,6 +75,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
     tpl = Jinja2Templates(directory=HERE / "templates")
     pages.register(tpl.env, IDENTITY, TABS, tz=tz)
     tpl.env.globals["needs_title"] = view.NEEDS_TITLE
+    tpl.env.filters["linked"] = markdown.linked
     design.mount(app)
 
     def base() -> dict:

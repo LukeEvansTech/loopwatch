@@ -6,8 +6,8 @@
 {{ fkp.badge(run.outcome_label, run.tone) }}
 {% endcall %}
 <section class="panel pad stack">
-  {% if run.summary %}<p class="pre">{{ run.summary }}</p>{% endif %}
-  {% if run.needs_human %}<p class="notice warn pre"><b>{{ run.needs_title }}:</b> {{ run.needs_human }}</p>{% endif %}
+  {% if run.summary %}<p class="pre">{{ run.summary | linked }}</p>{% endif %}
+  {% if run.needs_human %}<p class="notice warn pre"><b>{{ run.needs_title }}:</b> {{ run.needs_human | linked }}</p>{% endif %}
   <dl class="facts">
     {% for f in run.lines %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
   </dl>

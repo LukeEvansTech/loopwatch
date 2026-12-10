@@ -21,9 +21,10 @@ to run it; this file holds what the code does not say.
   The app never writes to the log store, to GitHub or to a loop.
 - **The Report is a security boundary.** Its text was written by a model that read outside
   mail and web pages. `markdown.py` is the only code that turns it into markup: a small
-  subset, every piece escaped, links and images left as plain text, no raw HTML. Do not add a
-  Markdown library or a `| safe` filter. Summaries, needs-you text, notes and state values are
-  plain escaped text.
+  subset, every piece escaped, Markdown links and images left as plain text, no raw HTML. The
+  one link it writes (`markdown.linked`) is for a bare `https://` address, whose words are the
+  address itself. Do not add a Markdown library or a `| safe` filter. Summaries and needs-you
+  text go through `linked`; notes and state values are plain escaped text.
 - **The prompt is never stored or shown.** Only its `Schedule:` and `Purpose:` lines are kept;
   pages link to the file on GitHub.
 - **A failed read is not an empty one.** A source that failed is recorded in `run_sources`;
