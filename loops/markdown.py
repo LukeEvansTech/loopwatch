@@ -29,7 +29,9 @@ _DIVIDER = re.compile(r"\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 _INLINE = re.compile(r"`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*)\*")
 _TAGS = {"bold": "strong", "italic": "em", "code": "code"}
 # https only, a plain ASCII host with no user part, so the address shown is where the link goes.
-_URL = re.compile(r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#][^\s<>\"'`]*)?")
+_URL = re.compile(
+    r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#][^\s<>\"'`]*)?"
+)
 _TRAIL = ".,;:!?)]}*"
 MAX_BLOCKS = 2000  # a report is at most 100,000 bytes; this only bounds a hostile one
 

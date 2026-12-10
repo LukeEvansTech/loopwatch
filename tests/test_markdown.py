@@ -86,7 +86,10 @@ def test_links_and_images_stay_plain_text():
 @pytest.mark.parametrize(
     ("text", "href"),
     [
-        ("Game £26.69 Good https://shop.example.test/itm/168915840548", "https://shop.example.test/itm/168915840548"),
+        (
+            "Game £26.69 Good https://shop.example.test/itm/168915840548",
+            "https://shop.example.test/itm/168915840548",
+        ),
         ("see https://example.test/a?b=1&c=2.", "https://example.test/a?b=1&c=2"),
         ("(https://example.test/x) - check", "https://example.test/x"),
         ("https://good.example.test@evil.example.test/x", "https://good.example.test"),
@@ -94,7 +97,9 @@ def test_links_and_images_stay_plain_text():
 )
 def test_a_bare_https_address_is_a_link_to_exactly_what_it_shows(text, href):
     out = str(markdown.linked(text))
-    found = re.findall(r'<a href="([^"]*)" target="_blank" rel="noopener noreferrer">(.*?)</a>', out)
+    found = re.findall(
+        r'<a href="([^"]*)" target="_blank" rel="noopener noreferrer">(.*?)</a>', out
+    )
     assert [(h.replace("&amp;", "&"), w.replace("&amp;", "&")) for h, w in found] == [(href, href)]
 
 
