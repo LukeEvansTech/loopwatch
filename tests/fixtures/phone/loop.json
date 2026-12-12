@@ -105,6 +105,7 @@
     "total": 3,
     "count_text": "3 runs"
   },
+  "needs_title": "Needs you",
   "empty_title": "No runs yet",
   "empty_text": "A run appears here once its records are read."
 }

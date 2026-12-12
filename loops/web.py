@@ -263,6 +263,7 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
         return {
             "loop": {**item, "lines": view.loop_facts(item)},
             "runs": run_page(request, slug, ""),
+            "needs_title": view.NEEDS_TITLE,
             "empty_title": view.RUNS_EMPTY[0],
             "empty_text": view.RUNS_EMPTY[1],
         }
