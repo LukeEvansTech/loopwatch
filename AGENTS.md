@@ -17,7 +17,8 @@ to run it; this file holds what the code does not say.
 
 ## Review rules
 
-- **Read-only.** No page or route changes anything except "Read now", which starts a read.
+- **Read-only.** No page or route changes anything except "Read now", which starts a read,
+  and the phone's device routes, which keep or forget its token in this app's own database.
   The app never writes to the log store, to GitHub or to a loop.
 - **The Report is a security boundary.** Its text was written by a model that read outside
   mail and web pages. `markdown.py` is the only code that turns it into markup: a small

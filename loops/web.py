@@ -233,7 +233,8 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
 def phone(app: FastAPI, db: DB, s: Settings) -> None:
     """The JSON a phone app reads: the same functions as the pages, so the same words. All
-    read-only. A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``."""
+    read-only (the one write, a phone registering its device token, is fieldkit's). A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``.
+    """
     tz = s.common.timezone
 
     @app.get("/api/v1/needs")
@@ -297,9 +298,8 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     def reads_json(request: Request) -> dict:
         return api.runs_page(db, runs.Ledger(), api.page_number(request), items=ITEMS)
 
-    # Read-only: this marks the phone's device routes (PUT and DELETE, for push alerts, which
-    # this app does not send) as already added, so api.mount leaves them out.
-    app.fk_devices = True  # type: ignore[attr-defined]
+    # api.mount adds the phone's device routes (PUT and DELETE /api/v1/devices/{token}) and the
+    # empty alert history: a phone registers once at first launch. The app sends no push alert.
     api.mount(
         app,
         name=APP,
