@@ -3,6 +3,15 @@
 Loops: a read-only dashboard for scheduled agent runs. `README.md` covers what it shows and how
 to run it; this file holds what the code does not say.
 
+Where it differs from the family's specification (fieldkit `APP.md`, "An app that does less, or
+more"): it sends no alert or mail, so it has no Notifications tab or push commands; its ledger
+is of Reads, shown at `/reads` by the shared runs page with `noun="read"`; `/runs` and its own
+`/api/v1/runs`, registered ahead of `api.mount`, are the loops' runs; and the repository keeps
+the older name `loopwatch`. Two things the specification does not cover: there is no `seen`
+table, since the app stores records and watches nothing for news, and a web page's `?page=` is
+read by `web.page_number`, as fieldkit's own pages read theirs (`api.page_number` answers in
+JSON, which is right for the phone only).
+
 - Pipeline: `loops/sweep.py` `run()` reads the loops' records from the log store
   (`logs.py`) and, hourly, the catalogue from GitHub (`catalogue.py`), and stores them
   (`db.py`). Freshness: `status.py`. Wording for pages and phone: `view.py`. Pages and
@@ -39,19 +48,3 @@ to run it; this file holds what the code does not say.
   word.
 - **Nothing private in the repository.** No real hostnames, loop names or tokens; tests use
   invented loops and make secret-shaped values at runtime.
-
-## Different from the other apps, on purpose
-
-- **Names.** The repository and image are `loopwatch`; the package, identity, settings prefix
-  and the name on the cluster are `loops`. The rename stopped short of the repository.
-- **Runs are the loops' runs.** `/runs` and `/api/v1/runs` list what the loops ran. The app's
-  own run ledger, which every other app shows at `/runs`, is at `/reads`, `/reads/now` and
-  `/api/v1/reads`, because a Read is not a Run. The Reads page is the shared runs page given
-  its words (`noun="read"`), and the loops' `/api/v1/runs` is registered ahead of `api.mount`,
-  which is fieldkit's stated way for an app with its own.
-- **Nothing is sent.** No alerts, mail or push, so no Notifications tab, no `push` extra, no
-  `push-test` and no `--no-notify`. A phone still registers its device through `api.mount`,
-  and its alert history is empty.
-- **No `seen` table.** The app stores records, it does not watch items for news.
-- **A web page's `?page=` is read here** (`web.page_number`), as fieldkit's own pages read
-  theirs: `api.page_number` answers a bad value in JSON, which is right for the phone only.
