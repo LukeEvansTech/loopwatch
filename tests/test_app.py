@@ -240,6 +240,8 @@ def test_metrics_carry_the_last_good_read_and_the_loop_counts(made):
     assert re.search(r"^loops_loops_stale 1(\.0)?$", body, re.M)
     assert re.search(r"^loops_needs_you 1(\.0)?$", body, re.M)
     assert runs.last_success(db, sweep.DELIVERED) > 0
+    # the series every app shares: the schedule is every five minutes
+    assert re.search(r"^fieldkit_schedule_interval_seconds\S* 300(\.0)?$", body, re.M)
 
 
 def test_the_prompt_itself_is_never_stored(made):
