@@ -39,3 +39,19 @@ to run it; this file holds what the code does not say.
   word.
 - **Nothing private in the repository.** No real hostnames, loop names or tokens; tests use
   invented loops and make secret-shaped values at runtime.
+
+## Different from the other apps, on purpose
+
+- **Names.** The repository and image are `loopwatch`; the package, identity, settings prefix
+  and the name on the cluster are `loops`. The rename stopped short of the repository.
+- **Runs are the loops' runs.** `/runs` and `/api/v1/runs` list what the loops ran. The app's
+  own run ledger, which every other app shows at `/runs`, is at `/reads`, `/reads/now` and
+  `/api/v1/reads`, because a Read is not a Run. `templates/reads.html` (the shared runs page
+  with "read" wording) and the `/api/v1/runs` route registered ahead of `api.mount` exist only
+  for this, and go when fieldkit lets the shared page and mount take those words and paths.
+- **Nothing is sent.** No alerts, mail or push, so no Notifications tab, no `push` extra, no
+  `push-test` and no `--no-notify`. A phone still registers its device through `api.mount`,
+  and its alert history is empty.
+- **No `seen` table.** The app stores records, it does not watch items for news.
+- **A web page's `?page=` is read here** (`web.page_number`), as fieldkit's own pages read
+  theirs: `api.page_number` answers a bad value in JSON, which is right for the phone only.
