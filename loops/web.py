@@ -9,7 +9,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fieldkit import api, design, guard, metrics, pages, runs, scheduler
@@ -48,13 +48,6 @@ def source_item(row: Any) -> tuple[str, str]:
 def next_read(s: Settings):
     """When the app's next scheduled read is due."""
     return scheduler.next_time(s.schedule, s.common.timezone)
-
-
-def page_number(request: Request) -> int:
-    text = request.query_params.get("page", "1")
-    if not (text.isascii() and text.isdigit() and 0 < len(text) < 10 and int(text) > 0):
-        raise HTTPException(400, "Page must be a whole number from 1.")
-    return int(text)
 
 
 def create_app(  # pylint: disable=too-many-locals,too-many-statements
@@ -128,7 +121,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             raise pages.not_found("Loop not found", "Open Loops", "/loops")
         at = view.now()
         item = view.loop_item(db, row, at, tz, s.repo)
-        found = view.run_list(db, at, tz, page_number(request), loop=slug, clamp=True)
+        found = view.run_list(db, at, tz, pages.page_number(request), loop=slug, clamp=True)
         return page(
             request,
             "loop.html",
@@ -144,7 +137,9 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
     def all_runs(request: Request):
         q = request.query_params
         slug, kind = q.get("loop", ""), q.get("outcome", "")
-        found = view.run_list(db, view.now(), tz, page_number(request), slug, kind, clamp=True)
+        found = view.run_list(
+            db, view.now(), tz, pages.page_number(request), slug, kind, clamp=True
+        )
         return page(
             request,
             "runs.html",
@@ -313,4 +308,6 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
         next_run=lambda: next_read(s),
         delivered=sweep.DELIVERED,
         items=ITEMS,
+        noun="read",
+        doing="Reading",
     )
