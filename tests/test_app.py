@@ -259,3 +259,24 @@ def test_pages_use_only_the_shared_design(made, path):
     assert "<script>" not in page
     sheets = re.findall(r'<link[^>]*rel="stylesheet"[^>]*>', page)
     assert len(sheets) == 1 and 'href="/design/app.css' in sheets[0]
+
+
+def test_start_up_reads_only_when_a_scheduled_read_was_missed(made, monkeypatch):
+    _, db, s = made
+    reads = []
+    monkeypatch.setattr(web.scheduler, "start", lambda *_: None)
+
+    class Thread:  # the start-up thread: only its trigger is kept, nothing is read
+        def __init__(self, args, **_):
+            self.trigger = args[-1]
+
+        def start(self):
+            reads.append(self.trigger)
+
+    monkeypatch.setattr(web.threading, "Thread", Thread)
+
+    web.create_app(s, db, start_scheduler=True)
+    assert reads == ["start"]  # no read on record: one is due
+    runs.finish(db, runs.start(db), "success")  # a read just now: none was missed
+    web.create_app(s, db, start_scheduler=True)
+    assert reads == ["start"]
