@@ -220,6 +220,9 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         lambda: runs.last_success(db, sweep.DELIVERED),
         gauges,
         what="Finish time of the last read in which the log store answered.",
+        db=db,
+        schedule=s.schedule,
+        tz=tz,
     )
 
     phone(app, db, s)
