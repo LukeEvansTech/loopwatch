@@ -182,8 +182,7 @@ def test_nothing_but_read_now_accepts_a_write(made):
     for path in ("/", "/loops", "/loops/disk-health", "/runs", "/runs/2", "/reads", "/api/v1/runs"):
         for method in ("post", "put", "patch", "delete"):
             assert getattr(client, method)(path, headers=origin).status_code == 405, (method, path)
-    for path in ("/api/v1/devices/abc", "/api/v1/runs/2"):
-        assert client.put(path, headers=origin, json={}).status_code in (404, 405)
+    assert client.put("/api/v1/runs/2", headers=origin, json={}).status_code == 405
 
 
 def test_read_now_starts_one_read_and_says_so(made, monkeypatch):

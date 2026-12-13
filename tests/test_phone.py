@@ -21,6 +21,7 @@ ROUTES = {
     "run_failed": "/api/v1/runs/4",
     "reads": "/api/v1/reads",
     "status": "/api/v1/status",
+    "notifications": "/api/v1/notifications",
 }
 
 
@@ -110,9 +111,26 @@ def test_refusals_are_sentences_in_the_one_error_shape(client):
 
 def test_the_phone_routes_are_read_only(client):
     origin = {"Origin": f"https://{HOST}"}
-    for path in list(ROUTES.values()) + ["/api/v1/devices/abc"]:
+    for path in ROUTES.values():
         for method in ("post", "put", "patch", "delete"):
             assert getattr(client, method)(path, headers=origin).status_code in (404, 405), path
+
+
+def test_a_phone_registers_and_forgets_its_device(client, made):
+    _, db, _ = made
+    token = "ab" * 32
+    path = f"/api/v1/devices/{token}"
+    assert client.put(path, json={"environment": "production"}).status_code == 204
+    row = db.one("SELECT * FROM fk_devices")
+    assert (row["token"], row["environment"]) == (token, "production")
+    assert client.get(path).status_code == 405
+    assert client.delete(path).status_code == 204
+    assert db.one("SELECT * FROM fk_devices") is None
+    for bad in (client.put("/api/v1/devices/abc", json={"environment": "production"}),
+                client.delete("/api/v1/devices/abc"), client.put(path, json={})):  # fmt: skip
+        assert bad.status_code == 400
+        assert set(bad.json()) == {"error"} and bad.json()["error"].endswith(".")
+    assert db.one("SELECT * FROM fk_devices") is None
 
 
 def test_no_route_sends_the_prompt_or_a_token(client, made):
