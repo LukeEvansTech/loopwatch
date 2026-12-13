@@ -46,9 +46,9 @@ to run it; this file holds what the code does not say.
   and the name on the cluster are `loops`. The rename stopped short of the repository.
 - **Runs are the loops' runs.** `/runs` and `/api/v1/runs` list what the loops ran. The app's
   own run ledger, which every other app shows at `/runs`, is at `/reads`, `/reads/now` and
-  `/api/v1/reads`, because a Read is not a Run. `templates/reads.html` (the shared runs page
-  with "read" wording) and the `/api/v1/runs` route registered ahead of `api.mount` exist only
-  for this, and go when fieldkit lets the shared page and mount take those words and paths.
+  `/api/v1/reads`, because a Read is not a Run. The Reads page is the shared runs page given
+  its words (`noun="read"`), and the loops' `/api/v1/runs` is registered ahead of `api.mount`,
+  which is fieldkit's stated way for an app with its own.
 - **Nothing is sent.** No alerts, mail or push, so no Notifications tab, no `push` extra, no
   `push-test` and no `--no-notify`. A phone still registers its device through `api.mount`,
   and its alert history is empty.

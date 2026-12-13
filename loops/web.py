@@ -181,9 +181,6 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
     def reads_context(_request: Request) -> dict:
         ctx = base()
-        words = pages.schedule_words(s.schedule, "" if tz == "UTC" else tz)
-        coming = pages.until(next_read(s))
-        ctx["status_extra"] = [*ctx["status_extra"], ("", f"Next read {coming} · {words}")]
         found = view.needs(db, view.now(), tz, s.repo)
         counts = {"needs": found["count"] or None}
         return {**ctx, "nav": "reads", "counts": counts, "run_codes": READ_CODES}
@@ -196,10 +193,13 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         items=ITEMS,
         schedule=s.schedule,
         tz=tz,
-        template="reads.html",
         run_now="/reads/now",
         title="Reads",
+        noun="read",
+        doing="Reading",
+        note="Each read fetches the loops' new records from the log store. These are not runs of a loop.",
         context=reads_context,
+        status=lambda _request: base()["status_extra"],
     )
     pages.run_now(
         app, start=lambda trigger: sweep.start(db, s, trigger), path="/reads/now", back="/reads"
