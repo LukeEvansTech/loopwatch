@@ -222,6 +222,11 @@ def test_a_failed_read_shows_on_every_page_and_keeps_what_was_read(made, monkeyp
     for path in ("/", "/loops", "/runs", "/reads"):
         assert "Loop records not read: OSError: connection refused" in text(client.get(path)), path
     assert "sdd is at 91%: warned once." in client.get("/loops").text
+    # and in the metrics the cluster alerts on
+    body = client.get("/metrics").text
+    assert re.search(r'^fieldkit_run_last_status\{[^}]*status="failed"[^}]*\} 1(\.0)?$', body, re.M)
+    failed = r'^fieldkit_run_last_failure_timestamp_seconds\{[^}]*status="failed"[^}]*\} (\S+)$'
+    assert float(re.search(failed, body, re.M).group(1)) > 0
 
 
 def test_only_known_hosts_are_served_and_health_and_metrics_stay_open(made):
