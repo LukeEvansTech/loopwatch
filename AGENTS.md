@@ -7,10 +7,8 @@ Where it differs from the family's specification (fieldkit `APP.md`, "An app tha
 more"): it sends no alert or mail, so it has no Notifications tab or push commands; its ledger
 is of Reads, shown at `/reads` by the shared runs page with `noun="read"`; `/runs` and its own
 `/api/v1/runs`, registered ahead of `api.mount`, are the loops' runs; and the repository keeps
-the older name `loopwatch`. Two things the specification does not cover: there is no `seen`
-table, since the app stores records and watches nothing for news, and a web page's `?page=` is
-read by `web.page_number`, as fieldkit's own pages read theirs (`api.page_number` answers in
-JSON, which is right for the phone only).
+the older name `loopwatch`. One thing the specification does not cover: there is no `seen`
+table, since the app stores records and watches nothing for news.
 
 - Pipeline: `loops/sweep.py` `run()` reads the loops' records from the log store
   (`logs.py`) and, hourly, the catalogue from GitHub (`catalogue.py`), and stores them
