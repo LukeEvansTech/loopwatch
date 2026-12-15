@@ -6,7 +6,7 @@ import html
 import re
 
 import pytest
-from loops import markdown
+from fieldkit import markdown
 
 # Every tag the renderer may write. Anything else in the output is a hole.
 ALLOWED = re.compile(

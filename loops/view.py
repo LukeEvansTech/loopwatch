@@ -11,10 +11,10 @@ import datetime as dt
 import json
 from typing import Any
 
-from fieldkit import api, pages, scheduler
+from fieldkit import api, markdown, pages, scheduler
 from fieldkit.db import DB
 
-from . import catalogue, markdown, status
+from . import catalogue, status
 
 PER_PAGE = api.PER_PAGE
 # A run's outcome as its word and tone. "running" and "unfinished" are a run with no finish

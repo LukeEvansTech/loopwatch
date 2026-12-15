@@ -12,10 +12,10 @@ from typing import Any
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from fieldkit import api, design, guard, metrics, pages, runs, scheduler
+from fieldkit import api, design, guard, markdown, metrics, pages, runs, scheduler
 from fieldkit.db import DB
 
-from . import catalogue, markdown, sweep, view
+from . import catalogue, sweep, view
 from .config import Settings
 from .db import open_db
 
@@ -170,7 +170,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             "run.html",
             "runs",
             run=view.run_detail(row, view.now(), tz),
-            # The Report is drawn by markdown.html alone: see that module before changing this.
+            # The Report is drawn by fieldkit.markdown alone: see that module before changing this.
             report=markdown.render(row["report"]) if row["report"] else "",
         )
 
