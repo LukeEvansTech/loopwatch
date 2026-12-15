@@ -28,7 +28,7 @@ table, since the app stores records and watches nothing for news.
   and the phone's device routes, which keep or forget its token in this app's own database.
   The app never writes to the log store, to GitHub or to a loop.
 - **The Report is a security boundary.** Its text was written by a model that read outside
-  mail and web pages. `markdown.py` is the only code that turns it into markup: a small
+  mail and web pages. `fieldkit.markdown` is the only code that turns it into markup: a small
   subset, every piece escaped, Markdown links and images left as plain text, no raw HTML. The
   one link it writes (`markdown.linked`) is for a bare `https://` address, whose words are the
   address itself. Do not add a Markdown library or a `| safe` filter. Summaries and needs-you

@@ -176,6 +176,26 @@ def test_missing_things_are_not_found(made):
     assert "Run not found." in page.text and 'href="/runs"' in page.text
 
 
+def test_a_mailed_address_opens_its_run_and_waits_for_one_not_read_yet(made):
+    client, db, _ = made
+    row = db.one("SELECT id, loop, run FROM loop_runs WHERE id = 2")
+    path = f"/loops/{row['loop']}/runs/{row['run']}"
+    sent = client.get(path, follow_redirects=False)
+    assert (sent.status_code, sent.headers["location"]) == (302, "/runs/2")
+    assert client.get("/api/v1" + path).json() == client.get("/api/v1/runs/2").json()
+    # the mail goes out before the run's records are read: said plainly, not a 404
+    waiting = client.get("/loops/disk-health/runs/1797231987-30358", headers=HTML)
+    assert waiting.status_code == 200 and "This run is not here yet" in waiting.text
+    assert 'href="/loops/disk-health"' in waiting.text
+    first = client.get("/loops/brand-new/runs/1797231987-30358", headers=HTML)  # its first run
+    assert first.status_code == 200 and 'href="/loops/brand-new"' not in first.text
+    assert client.get("/api/v1/loops/disk-health/runs/1-1").status_code == 404
+    # another loop's run is not this loop's
+    assert "not here yet" in client.get(f"/loops/mail-poll/runs/{row['run']}", headers=HTML).text
+    for bad in ("/loops/disk-health/runs/%3Cb%3E", "/loops/No_Such/runs/1-1"):
+        assert client.get(bad, headers=HTML).status_code == 404, bad
+
+
 def test_nothing_but_read_now_accepts_a_write(made):
     client, _, _ = made
     origin = {"Origin": f"https://{HOST}"}

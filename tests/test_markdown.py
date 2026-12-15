@@ -6,11 +6,12 @@ import html
 import re
 
 import pytest
-from loops import markdown
+from fieldkit import markdown
 
 # Every tag the renderer may write. Anything else in the output is a hole.
 ALLOWED = re.compile(
     r"</?(?:h3|h4|p|ul|ol|li|strong|em|code|pre|table|thead|tbody|tr|th)>"
+    r'|<ol start="\d+">'
     r'|<td(?: data-label="[^"<>]*")?>|</td>'
     r'|<a href="(https://[^"<>\s]+)" dir="ltr" target="_blank" rel="noopener noreferrer">|</a>'
     r'|<div class="scroll" tabindex="0" role="region" aria-label="Table">|</div>'
@@ -27,6 +28,7 @@ HOSTILE = [
     "**<b onmouseover=alert(1)>bold</b>**",
     "*<i>x</i>* and `<code>`",
     "# <h1 onclick=x>Heading</h1>",
+    "2. <b>check</b>\n3. <i>again</i>",
     "- <li>item</li>\n- [x](javascript:void 0)",
     "| a | <script>b</script> |\n|---|---|\n| <img src=x> | [l](javascript:1) |",
     '| "><script>x</script> | b |\n|---|---|\n| 1 | 2 |',

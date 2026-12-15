@@ -11,10 +11,10 @@ import datetime as dt
 import json
 from typing import Any
 
-from fieldkit import api, pages, scheduler
+from fieldkit import api, markdown, pages, scheduler
 from fieldkit.db import DB
 
-from . import catalogue, markdown, status
+from . import catalogue, status
 
 PER_PAGE = api.PER_PAGE
 # A run's outcome as its word and tone. "running" and "unfinished" are a run with no finish
@@ -57,6 +57,11 @@ REPORT_TITLE = "Report"
 LOOPS_EMPTY = ("No loops yet", "A loop appears here after its first record is read.")
 RUNS_EMPTY = ("No runs yet", "A run appears here once its records are read.")
 RUNS_UNMATCHED = ("No runs match", "No run meets this filter.")
+RUN_WAITING = (
+    "This run is not here yet",
+    "Its mail can arrive before its records are read. Press Read now, or try again in a few "
+    "minutes.",
+)
 
 
 def now() -> dt.datetime:

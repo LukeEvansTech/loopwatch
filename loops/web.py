@@ -5,17 +5,18 @@ database."""
 
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from fieldkit import api, design, guard, metrics, pages, runs, scheduler
+from fieldkit import api, design, guard, markdown, metrics, pages, runs, scheduler
 from fieldkit.db import DB
 
-from . import catalogue, markdown, sweep, view
+from . import catalogue, sweep, view
 from .config import Settings
 from .db import open_db
 
@@ -31,6 +32,7 @@ TABS = [
 ]
 # What one of the app's own reads counts.
 ITEMS = ("record", "records")
+RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:-]{0,79}")
 READ_CODES = {
     "started": ("ok", "Read started."),
     "busy": ("warn", "A read is already going."),
@@ -133,6 +135,17 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             empty=view.RUNS_EMPTY,
         )
 
+    # The address a loop's mail carries. Mails already sent keep it, so it must not change.
+    @app.get("/loops/{slug}/runs/{run}", response_class=HTMLResponse)
+    def mailed_run(request: Request, slug: str, run: str):
+        row = db.one("SELECT id FROM loop_runs WHERE loop = ? AND run = ?", slug, run)
+        if row is not None:
+            return RedirectResponse(f"/runs/{row['id']}", status_code=302)
+        if not (catalogue.SLUG.fullmatch(slug) and RUN_ID.fullmatch(run)):
+            raise pages.not_found("Run not found", "Open Runs", "/runs")
+        known = loop_row(slug) is not None
+        return page(request, "waiting.html", "runs", slug=slug, known=known, empty=view.RUN_WAITING)
+
     @app.get("/runs", response_class=HTMLResponse)
     def all_runs(request: Request):
         q = request.query_params
@@ -170,7 +183,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             "run.html",
             "runs",
             run=view.run_detail(row, view.now(), tz),
-            # The Report is drawn by markdown.html alone: see that module before changing this.
+            # The Report is drawn by fieldkit.markdown alone: see that module before changing this.
             report=markdown.render(row["report"]) if row["report"] else "",
         )
 
@@ -292,6 +305,13 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
             row = db.one("SELECT * FROM loop_runs WHERE id = ?", int(run_id))
         if row is None:
             raise api.Problem(404, "No run by that id.")
+        return view.run_detail(row, view.now(), tz)
+
+    @app.get("/api/v1/loops/{slug}/runs/{run}")
+    def mailed_run_json(slug: str, run: str) -> dict:
+        row = db.one("SELECT * FROM loop_runs WHERE loop = ? AND run = ?", slug, run)
+        if row is None:
+            raise api.Problem(404, view.RUN_WAITING[0] + ".")
         return view.run_detail(row, view.now(), tz)
 
     @app.get("/api/v1/reads")
