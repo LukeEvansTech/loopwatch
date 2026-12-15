@@ -64,6 +64,10 @@ repository's contents and nothing else.
 A loop's mail uses it, and a mail already sent keeps it, so the address does not change. Before the
 run's records are read it shows a page that says so.
 
+`/open?to=/loops/{slug}/runs/{run}&phone=runs/{slug}/{run}` opens the same run in the phone app on an
+iPhone or iPad, and the page anywhere else. For a loop's own page: `to=/loops/{slug}` and
+`phone=loops/{slug}`.
+
 ## For a phone app
 
 Read-only JSON under `/api/v1`: `needs`, `loops`, `loops/{slug}`, `runs` (with the page's
