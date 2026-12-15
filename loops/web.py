@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from fieldkit import api, design, guard, markdown, metrics, pages, runs, scheduler
+from fieldkit import api, design, guard, mail, markdown, metrics, pages, runs, scheduler
 from fieldkit.db import DB
 
 from . import catalogue, sweep, view
@@ -233,6 +233,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         tz=tz,
     )
 
+    mail.open_page(app, tpl)  # the loops send their own mails; their button comes here
     phone(app, db, s)
     pages.errors(app, tpl, version=s.common.version)
 

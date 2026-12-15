@@ -196,6 +196,20 @@ def test_a_mailed_address_opens_its_run_and_waits_for_one_not_read_yet(made):
         assert client.get(bad, headers=HTML).status_code == 404, bad
 
 
+def test_a_mails_button_opens_the_app_on_an_iphone_and_the_page_elsewhere(made):
+    client, _, _ = made
+    link = "/open?to=/loops/disk-health/runs/1-2&phone=runs/disk-health/1-2"
+
+    def goes_to(url, agent):
+        sent = client.get(url, headers={"User-Agent": agent}, follow_redirects=False)
+        return sent.status_code, sent.headers.get("location")
+
+    iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)"
+    assert goes_to(link, iphone) == (302, "loops://open?path=runs%2Fdisk-health%2F1-2")
+    assert goes_to(link, "Mozilla/5.0 (Macintosh)") == (302, "/loops/disk-health/runs/1-2")
+    assert goes_to("/open?to=//evil.example.test&phone=", iphone)[0] == 400
+
+
 def test_nothing_but_read_now_accepts_a_write(made):
     client, _, _ = made
     origin = {"Origin": f"https://{HOST}"}
