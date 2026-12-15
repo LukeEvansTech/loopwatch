@@ -67,7 +67,7 @@ run's records are read it shows a page that says so.
 ## For a phone app
 
 Read-only JSON under `/api/v1`: `needs`, `loops`, `loops/{slug}`, `runs` (with the page's
-`loop` and `outcome` filters), `runs/{id}`, `loops/{slug}/runs/{run}` (a run by the id its loop
+`loop` and `outcome` filters), `runs/{id}`, `loops/{slug}/runs/{run}` (a run by the ID its loop
 knows), `reads` and `status`. Every label, tone and time wording is sent ready to show; a report
 is sent as `report_blocks`. Examples are in
 `tests/fixtures/phone/`. The one write is a phone registering its device token:
