@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}
+{% block title %}{{ empty[0] }}{% endblock %}
+{% block main %}
+{{ fkp.page_head(slug, level=1) }}
+{{ fkp.empty(empty[0], empty[1], "Open the loop" if known else "Open Loops", "/loops/" ~ slug if known else "/loops") }}
+{% endblock %}
