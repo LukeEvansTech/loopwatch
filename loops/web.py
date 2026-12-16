@@ -64,9 +64,6 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         # No login here, so no CSRF cookie: a write another site made the browser send is refused.
         dependencies=[Depends(guard.same_origin)],
     )
-    hosts = guard.allowed_hosts(s.allowed_hosts, s.common.public_url)
-    guard.warn_if_open(hosts, setting="LOOPS_ALLOWED_HOSTS")
-    app.add_middleware(guard.HostGuard, hosts=hosts)
     tpl = Jinja2Templates(directory=HERE / "templates")
     pages.register(tpl.env, IDENTITY, TABS, tz=tz)
     tpl.env.globals["needs_title"] = view.NEEDS_TITLE
@@ -237,6 +234,10 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
     mail.open_page(app, tpl, db=db, since="0.3.0")
     phone(app, db, s)
     pages.errors(app, tpl, version=s.common.version)
+    # last, so it runs first: a refused request must not count as the last phone to call
+    hosts = guard.allowed_hosts(s.allowed_hosts, s.common.public_url)
+    guard.warn_if_open(hosts, setting="LOOPS_ALLOWED_HOSTS")
+    app.add_middleware(guard.HostGuard, hosts=hosts)
 
     if start_scheduler:
         scheduler.start(s.schedule, tz, lambda: sweep.run(db, s), "sweep")

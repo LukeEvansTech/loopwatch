@@ -208,6 +208,9 @@ def test_a_mails_button_opens_the_app_only_on_an_iphone_whose_app_can(made):
     page = (302, "/loops/disk-health/runs/1-2")
     in_app = (302, "loops://open?path=runs%2Fdisk-health%2F1-2")
     assert goes_to(link, iphone) == page  # no phone app has called yet
+    refused = {"User-Agent": "Loops/0.3.1 (8; iOS 27.2)", "Host": "evil.example.test"}
+    assert client.get("/api/v1/status", headers=refused).status_code == 400
+    assert goes_to(link, iphone) == page  # a refused request does not count
     for version, place in (("0.2.2", page), ("0.3.0", in_app), ("0.3.1", in_app)):
         called = {"User-Agent": f"Loops/{version} (8; iOS 27.2)"}
         assert client.get("/api/v1/status", headers=called).status_code == 200

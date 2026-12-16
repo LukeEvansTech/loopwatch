@@ -75,9 +75,10 @@ Read-only JSON under `/api/v1`: `needs`, `loops`, `loops/{slug}`, `runs` (with t
 `loop` and `outcome` filters), `runs/{id}`, `loops/{slug}/runs/{run}` (a run by the ID its loop
 knows), `reads` and `status`. Every label, tone and time wording is sent ready to show; a report
 is sent as `report_blocks`. Examples are in
-`tests/fixtures/phone/`. The one write is a phone registering its device token:
-`PUT` and `DELETE /api/v1/devices/{token}`, with `notifications` for the alert history. The app
-sends no push alert yet, so that history is empty.
+`tests/fixtures/phone/`. A phone registers and removes its device token with `PUT` and
+`DELETE /api/v1/devices/{token}`. Any phone request also keeps the version of the app that called,
+for `/open`. Nothing else is written. `notifications` is the alert history, empty because the app
+sends no push alert yet.
 
 ## Run it
 
