@@ -1,7 +1,8 @@
 """Pages. Sign-in is the cluster's job: the route sits behind the gateway sign-in. Every page
-and every ``/api/v1`` route is a read of the app's own database; the one write is "Read now",
-which starts a read of the log store. Nothing here changes a loop or anything outside the
-database."""
+and every ``/api/v1`` route is a read of the app's own database. The writes are "Read now",
+which starts a read of the log store, and two that fieldkit makes: a phone's device token, and
+the version of the phone app that last called. Nothing here changes a loop or anything outside
+the database."""
 
 from __future__ import annotations
 
@@ -64,9 +65,6 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         # No login here, so no CSRF cookie: a write another site made the browser send is refused.
         dependencies=[Depends(guard.same_origin)],
     )
-    hosts = guard.allowed_hosts(s.allowed_hosts, s.common.public_url)
-    guard.warn_if_open(hosts, setting="LOOPS_ALLOWED_HOSTS")
-    app.add_middleware(guard.HostGuard, hosts=hosts)
     tpl = Jinja2Templates(directory=HERE / "templates")
     pages.register(tpl.env, IDENTITY, TABS, tz=tz)
     tpl.env.globals["needs_title"] = view.NEEDS_TITLE
@@ -233,9 +231,14 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         tz=tz,
     )
 
-    mail.open_page(app, tpl)  # the loops send their own mails; their button comes here
+    # the loops' own mails point here; phone app 0.3.0 is the first that opens the link
+    mail.open_page(app, tpl, db=db, since="0.3.0")
     phone(app, db, s)
     pages.errors(app, tpl, version=s.common.version)
+    # last, so it runs first: a refused request must not count as the last phone to call
+    hosts = guard.allowed_hosts(s.allowed_hosts, s.common.public_url)
+    guard.warn_if_open(hosts, setting="LOOPS_ALLOWED_HOSTS")
+    app.add_middleware(guard.HostGuard, hosts=hosts)
 
     if start_scheduler:
         scheduler.start(s.schedule, tz, lambda: sweep.run(db, s), "sweep")
@@ -247,7 +250,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
 def phone(app: FastAPI, db: DB, s: Settings) -> None:
     """The JSON a phone app reads: the same functions as the pages, so the same words. All
-    read-only (the one write, a phone registering its device token, is fieldkit's). A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``.
+    read-only (fieldkit writes a phone's device token and its app's version). A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``.
     """
     tz = s.common.timezone
 

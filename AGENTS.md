@@ -26,6 +26,8 @@ table, since the app stores records and watches nothing for news.
 
 - **Read-only.** No page or route changes anything except "Read now", which starts a read,
   and the phone's device routes, which keep or forget its token in this app's own database.
+  One thing is kept on any phone request: the phone app's version, when it changed, in the same
+  database, so `/open` knows whether the app can open a mail's link.
   The app never writes to the log store, to GitHub or to a loop.
 - **The Report is a security boundary.** Its text was written by a model that read outside
   mail and web pages. `fieldkit.markdown` is the only code that turns it into markup: a small
