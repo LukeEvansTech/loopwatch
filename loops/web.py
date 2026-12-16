@@ -1,7 +1,8 @@
 """Pages. Sign-in is the cluster's job: the route sits behind the gateway sign-in. Every page
-and every ``/api/v1`` route is a read of the app's own database; the one write is "Read now",
-which starts a read of the log store. Nothing here changes a loop or anything outside the
-database."""
+and every ``/api/v1`` route is a read of the app's own database. The writes are "Read now",
+which starts a read of the log store, and two that fieldkit makes: a phone's device token, and
+the version of the phone app that last called. Nothing here changes a loop or anything outside
+the database."""
 
 from __future__ import annotations
 
@@ -249,7 +250,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
 def phone(app: FastAPI, db: DB, s: Settings) -> None:
     """The JSON a phone app reads: the same functions as the pages, so the same words. All
-    read-only (the one write, a phone registering its device token, is fieldkit's). A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``.
+    read-only (fieldkit writes a phone's device token and its app's version). A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``.
     """
     tz = s.common.timezone
 
