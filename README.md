@@ -65,8 +65,9 @@ A loop's mail uses it, and a mail already sent keeps it, so the address does not
 run's records are read it shows a page that says so.
 
 `/open?to=/loops/{slug}/runs/{run}&phone=runs/{slug}/{run}` opens the same run in the phone app on an
-iPhone or iPad, and the page anywhere else, which includes an iPad whose browser calls itself a
-Mac. For a loop's own page: `to=/loops/{slug}` and `phone=loops/{slug}`.
+iPhone or iPad, once the last phone to call `/api/v1` had version 0.3.0 or later of the app, the
+first that opens the link. Anything else gets the page, which includes an older app and an iPad
+whose browser calls itself a Mac. For a loop's own page: `to=/loops/{slug}` and `phone=loops/{slug}`.
 
 ## For a phone app
 

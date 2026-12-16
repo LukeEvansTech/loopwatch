@@ -196,7 +196,7 @@ def test_a_mailed_address_opens_its_run_and_waits_for_one_not_read_yet(made):
         assert client.get(bad, headers=HTML).status_code == 404, bad
 
 
-def test_a_mails_button_opens_the_app_on_an_iphone_and_the_page_elsewhere(made):
+def test_a_mails_button_opens_the_app_only_on_an_iphone_whose_app_can(made):
     client, _, _ = made
     link = "/open?to=/loops/disk-health/runs/1-2&phone=runs/disk-health/1-2"
 
@@ -205,8 +205,14 @@ def test_a_mails_button_opens_the_app_on_an_iphone_and_the_page_elsewhere(made):
         return sent.status_code, sent.headers.get("location")
 
     iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)"
-    assert goes_to(link, iphone) == (302, "loops://open?path=runs%2Fdisk-health%2F1-2")
-    assert goes_to(link, "Mozilla/5.0 (Macintosh)") == (302, "/loops/disk-health/runs/1-2")
+    page = (302, "/loops/disk-health/runs/1-2")
+    in_app = (302, "loops://open?path=runs%2Fdisk-health%2F1-2")
+    assert goes_to(link, iphone) == page  # no phone app has called yet
+    for version, place in (("0.2.2", page), ("0.3.0", in_app), ("0.3.1", in_app)):
+        called = {"User-Agent": f"Loops/{version} (8; iOS 27.2)"}
+        assert client.get("/api/v1/status", headers=called).status_code == 200
+        assert goes_to(link, iphone) == place, version
+    assert goes_to(link, "Mozilla/5.0 (Macintosh)") == page
     assert goes_to("/open?to=//evil.example.test&phone=", iphone)[0] == 400
 
 

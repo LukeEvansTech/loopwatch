@@ -233,7 +233,8 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         tz=tz,
     )
 
-    mail.open_page(app, tpl)  # the loops send their own mails; their button comes here
+    # the loops' own mails point here; phone app 0.3.0 is the first that opens the link
+    mail.open_page(app, tpl, db=db, since="0.3.0")
     phone(app, db, s)
     pages.errors(app, tpl, version=s.common.version)
 
