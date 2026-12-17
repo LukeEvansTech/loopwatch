@@ -126,3 +126,26 @@ def test_mute_then_unmute_during_delivery_cancels_remaining_run(made, monkeypatc
             " WHERE r.run IN ('91-3','91-4') ORDER BY r.run"
         )
     ] == ["sent", "muted"]
+
+
+def test_failed_read_is_reported_once_until_recovery(settings, monkeypatch):
+    s = settings(LOOPS_LOGS_URL="https://logs.example.test", APPRISE_URLS="test://unused")
+    db = open_db(s.common.db_path)
+    calls = []
+    broken = True
+
+    def records(*_args):
+        if broken:
+            raise RuntimeError("private detail")
+        return []
+
+    monkeypatch.setattr(sweep.logs, "records", records)
+    monkeypatch.setattr(notify, "send", lambda *args, **_kw: calls.append(args) or "sent")
+    sweep.run(db, s)
+    sweep.run(db, s)
+    assert len(calls) == 1 and calls[0][0] == "" and "private detail" not in str(calls)
+    broken = False
+    sweep.run(db, s)
+    broken = True
+    sweep.run(db, s)
+    assert len(calls) == 2

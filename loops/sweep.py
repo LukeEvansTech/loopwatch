@@ -201,9 +201,9 @@ def _run(db: DB, s: Settings, trigger: str) -> int:
             runs.source(db, run_id, name, count, None, time.monotonic() - began, partial)
         if records_at is not None:
             alerts.dispatch(db, s, records_at)
-        runs.finish(db, run_id)
+        runs.finish(db, run_id, common=s.common, noun="read", path="/reads")
     except Exception as e:
         notify.crashed(db, s.common, e, noun="read", path="/reads")
-        runs.finish(db, run_id, status="failed", error=_why(e))
+        runs.finish(db, run_id, status="failed", error=_why(e), noun="read")
         raise
     return run_id
