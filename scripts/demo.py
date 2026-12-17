@@ -23,8 +23,8 @@ os.environ["LOOPS_ALLOWED_HOSTS"] = "localhost,127.0.0.1"
 import uvicorn  # noqa: E402  pylint: disable=wrong-import-position
 from fieldkit import runs  # noqa: E402  pylint: disable=wrong-import-position
 from loops import config  # noqa: E402  pylint: disable=wrong-import-position
-from loops.db import open_db  # noqa: E402  pylint: disable=wrong-import-position
 from loops import sweep  # noqa: E402  pylint: disable=wrong-import-position
+from loops.db import open_db  # noqa: E402  pylint: disable=wrong-import-position
 from loops.web import create_app  # noqa: E402  pylint: disable=wrong-import-position
 from tests import data  # noqa: E402  pylint: disable=wrong-import-position
 

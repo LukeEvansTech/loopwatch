@@ -207,7 +207,7 @@ def prices(loop, read_at, rows, complete="true", source="Example Motors"):
 
 
 CAR_A = ("a", "Estate, blue", "North Motors, Leeds")
-CAR_B = ("b", "Estate, red", "South Motors, Hove")
+CAR_B = ("b", "Estate, red", "South Motors, York")
 CAR_C = ("c", "Saloon, grey", "West Motors, Bath")
 CAR_D = ("d", "Saloon, white", "East Motors, Ely")
 # Not part of RECORDS: a loop that follows prices, for prices' own tests and the demo.

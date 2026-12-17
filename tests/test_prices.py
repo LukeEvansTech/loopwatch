@@ -20,6 +20,10 @@ def tables(db):
     ]
 
 
+def cheapest(client):
+    return [p["value"] for p in client.get("/api/v1" + PATH).json()["trend"]["points"]]
+
+
 def by_title(found):
     return {i["title"]: i for i in found}
 
@@ -42,7 +46,7 @@ def test_reads_stored_again_or_backwards_change_nothing(kept, tmp_path):
 
 
 def test_what_is_listed_new_moved_and_gone(kept):
-    _, db = kept
+    client, db = kept
     got = prices.view(db, "car-prices", "UTC")
     assert [i["title"] for i in got["items"]] == ["Saloon, white", "Estate, blue", "Saloon, grey"]
     now = by_title(got["items"])
@@ -57,18 +61,18 @@ def test_what_is_listed_new_moved_and_gone(kept):
     assert got["summary"] == (
         "3 items listed; 2 below your order, £20,500. Last read Fri 2 Jan 2026, 07:00."
     )
-    assert [p["value"] for p in got["trend"]["points"]] == [20000, 20000, 20250, 19950]
+    assert cheapest(client) == [20000, 20000, 20250, 19950]
 
 
 def test_a_part_read_calls_nothing_gone_and_stays_off_the_chart(kept):
-    _, db = kept
+    client, db = kept
     part = data.prices(
         "car-prices", "2026-01-03T07:00:00Z", [(*data.CAR_C, 22500)], complete="false"
     )
     assert sweep.store(db, [part]) == (1, 0)
     got = prices.view(db, "car-prices", "UTC")
     assert len(got["items"]) == 3 and len(got["gone"]) == 1
-    assert len(got["trend"]["points"]) == 4
+    assert len(cheapest(client)) == 4
 
 
 @pytest.mark.parametrize(
