@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from fieldkit import chart, pages
 from fieldkit.db import DB
 
-from .status import moment, stamp
+from .status import FORMAT, moment, stamp
 
 TITLE = "Prices"
 GONE_TITLE = "No longer listed"
@@ -80,7 +80,10 @@ def _store(c: sqlite3.Connection, loop: str, rec: dict) -> bool:
     read again changes nothing, and reads may arrive in any order. A whole read with no items is
     kept: it says everything has gone."""
     at, source, raw = stamp(rec.get("read_at")), _text(rec.get("source")), _decoded(rec, "items")
-    complete, money = _decoded(rec, "complete") is True, _text(rec.get("money"))[:3]
+    complete, money = _decoded(rec, "complete"), _text(rec.get("money"))[:3]
+    soon = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
+    if not isinstance(complete, bool) or at > soon.strftime(FORMAT):
+        return False
     if not (at and source and isinstance(raw, list) and len(raw) <= MAX_ITEMS):
         return False
     if not money.strip() or not (raw or complete):
