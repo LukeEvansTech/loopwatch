@@ -82,7 +82,7 @@ def test_a_part_read_calls_nothing_gone_and_stays_off_the_chart(kept):
     [
         {"read_at": "yesterday"},
         {"read_at": "9999-12-31T23:59:59Z"},
-        {"complete": "tru"},
+        {"complete": "perhaps"},
         {"source": ""},
         {"money": ""},
         {"items": '[{"url": "https://a.example/1", "title": "\\ud800", "price": 1}]'},
