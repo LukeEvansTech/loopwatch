@@ -64,6 +64,18 @@ def _decoded(rec: dict, name: str) -> Any:
 
 
 def store(c: sqlite3.Connection, loop: str, rec: dict) -> bool:
+    """Keep one read, or none of it: a record that cannot be stored must not stop the others."""
+    c.execute("SAVEPOINT prices")
+    try:
+        return _store(c, loop, rec)
+    except (ValueError, OverflowError, RecursionError):
+        c.execute("ROLLBACK TO prices")
+        return False
+    finally:
+        c.execute("RELEASE prices")
+
+
+def _store(c: sqlite3.Connection, loop: str, rec: dict) -> bool:
     """Keep one read. False, and nothing stored, when it is not in the agreed shape. The same
     read again changes nothing, and reads may arrive in any order. A whole read with no items is
     kept: it says everything has gone."""
@@ -71,7 +83,7 @@ def store(c: sqlite3.Connection, loop: str, rec: dict) -> bool:
     complete, money = _decoded(rec, "complete") is True, _text(rec.get("money"))[:3]
     if not (at and source and isinstance(raw, list) and len(raw) <= MAX_ITEMS):
         return False
-    if not (raw or complete):
+    if not money.strip() or not (raw or complete):
         return False
     # One currency a loop: prices in two could not share a chart or a comparison.
     if c.execute(
@@ -221,7 +233,9 @@ def _panel(daily: list[tuple[str, float, float]], drawn: dict, read: Any) -> dic
 def _stored(c: sqlite3.Connection, loop: str) -> tuple[list[Any], list[Any], list[Any]]:
     """A loop's reads, its items and every price, oldest first."""
     return (
-        c.execute("SELECT * FROM price_reads WHERE loop = ? ORDER BY at", (loop,)).fetchall(),
+        c.execute(
+            "SELECT * FROM price_reads WHERE loop = ? ORDER BY at, source", (loop,)
+        ).fetchall(),
         # Gone is for a whole read to say: a part read may have stepped over the item.
         c.execute(
             "SELECT i.*, NOT EXISTS (SELECT 1 FROM price_reads r WHERE r.loop = i.loop"
@@ -240,10 +254,6 @@ def view(db: DB, loop: str, tz: str) -> dict[str, Any]:
     changes alone if a loop ever follows thousands of items."""
     zone = ZoneInfo(tz)
 
-    def day(at: str) -> str:
-        d = _local(at, zone)
-        return f"{d.day} {d:%b}"
-
     with db.tx() as c:
         c.execute("BEGIN")  # one snapshot: a read stored in between would not fit the rest
         reads, rows, points = _stored(c, loop)
@@ -260,6 +270,12 @@ def view(db: DB, loop: str, tz: str) -> dict[str, Any]:
     }
     if not reads:
         return out
+    year = _local(reads[-1]["at"], zone).year
+
+    def day(at: str) -> str:
+        d = _local(at, zone)
+        return f"{d.day} {d:%b}" if d.year == year else f"{d.day} {d:%b %Y}"
+
     newest = {r["source"]: r for r in reads}
     oldest = {r["source"]: r["at"] for r in reversed(reads)}
     by_item: dict[tuple[str, str], list[Any]] = {}

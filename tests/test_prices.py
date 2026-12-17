@@ -54,10 +54,12 @@ def test_what_is_listed_new_moved_and_gone(kept):
     assert now["Saloon, white"]["seen_text"] == "First seen 2 Jan"
     blue = now["Estate, blue"]
     assert (blue["price_text"], blue["badge_label"], blue["tone"]) == ("£20,250", "Down £750", "ok")
-    assert blue["history_text"] == "£21,000 on 30 Dec, £20,750 on 31 Dec, £20,250 on 1 Jan"
-    assert blue["seen_text"] == "First seen 30 Dec or earlier"
+    assert (
+        blue["history_text"] == "£21,000 on 30 Dec 2025, £20,750 on 31 Dec 2025, £20,250 on 1 Jan"
+    )
+    assert blue["seen_text"] == "First seen 30 Dec 2025 or earlier"
     assert now["Saloon, grey"]["badge_label"] == "Up £500"
-    assert [i["seen_text"] for i in got["gone"]] == ["Seen 30 Dec to 31 Dec"]
+    assert [i["seen_text"] for i in got["gone"]] == ["Seen 30 Dec 2025 to 31 Dec 2025"]
     assert got["summary"] == (
         "3 items listed; 2 below your order, £20,500. Last read Fri 2 Jan 2026, 07:00."
     )
@@ -80,6 +82,9 @@ def test_a_part_read_calls_nothing_gone_and_stays_off_the_chart(kept):
     [
         {"read_at": "yesterday"},
         {"source": ""},
+        {"money": ""},
+        {"items": '[{"url": "https://a.example/1", "title": "\\ud800", "price": 1}]'},
+        {"items": "[" * 200000},
         {"items": "not json"},
         {"items": "[]", "complete": "false"},
         {"items": '[{"url": "https://a.example/a b", "title": "x", "price": 1}]'},
