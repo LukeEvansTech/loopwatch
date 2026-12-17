@@ -65,15 +65,15 @@ repository's contents and nothing else.
 A loop, or a job that reads for it, can have the prices it finds kept. One record in the loop's
 own stream is one read of one source:
 
-| Field      | What                                                                     |
-| ---------- | ------------------------------------------------------------------------ |
-| `event`    | `prices`                                                                 |
-| `read_at`  | when the source was read, UTC; the same source and time again is ignored |
-| `source`   | the site's name                                                          |
-| `complete` | `true` when every listing was read; only then can an item count as gone  |
-| `money`    | the currency sign                                                        |
-| `mark`     | optional: a price to compare with, named by `mark_label`                 |
-| `items`    | a JSON list of `{"url", "title", "detail", "price"}`, `https` links only |
+| Field      | What                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `event`    | `prices`                                                                                                |
+| `read_at`  | when the source was read, UTC, to the second; the same source and time again is ignored                 |
+| `source`   | the site's name                                                                                         |
+| `complete` | `true` when every listing was read; only then can an item count as gone                                 |
+| `money`    | the currency sign, the same in every read of a loop                                                     |
+| `mark`     | optional: a price to compare with, named by `mark_label`                                                |
+| `items`    | a JSON list of `{"url", "title", "detail", "price"}`, `https` links only; empty only in a complete read |
 
 ## Linking to a run
 

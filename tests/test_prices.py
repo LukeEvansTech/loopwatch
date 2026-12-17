@@ -55,9 +55,9 @@ def test_what_is_listed_new_moved_and_gone(kept):
     blue = now["Estate, blue"]
     assert (blue["price_text"], blue["badge_label"], blue["tone"]) == ("£20,250", "Down £750", "ok")
     assert blue["history_text"] == "£21,000 on 30 Dec, £20,750 on 31 Dec, £20,250 on 1 Jan"
-    assert blue["seen_text"] == "Listed since 30 Dec or earlier"
+    assert blue["seen_text"] == "First seen 30 Dec or earlier"
     assert now["Saloon, grey"]["badge_label"] == "Up £500"
-    assert [i["seen_text"] for i in got["gone"]] == ["Listed 30 Dec to 31 Dec"]
+    assert [i["seen_text"] for i in got["gone"]] == ["Seen 30 Dec to 31 Dec"]
     assert got["summary"] == (
         "3 items listed; 2 below your order, £20,500. Last read Fri 2 Jan 2026, 07:00."
     )
@@ -81,7 +81,9 @@ def test_a_part_read_calls_nothing_gone_and_stays_off_the_chart(kept):
         {"read_at": "yesterday"},
         {"source": ""},
         {"items": "not json"},
-        {"items": "[]"},
+        {"items": "[]", "complete": "false"},
+        {"items": '[{"url": "https://a.example/a b", "title": "x", "price": 1}]'},
+        {"items": '[{"url": "https://a.example/1", "title": "x", "price": 1' + "0" * 350 + "}]"},
         {"items": '[{"url": "javascript:alert(1)", "title": "x", "price": 1}]'},
         {"items": '[{"url": "https://a.example/1", "title": "x", "price": "1"}]'},
         {"items": '[{"url": "https://a.example/1", "title": "x", "price": NaN}]'},
@@ -129,3 +131,37 @@ def test_only_a_loop_with_prices_offers_them(kept):
     assert "No prices yet" in client.get("/loops/cert-watch/prices").text
     assert client.get("/loops/no-such/prices").status_code == 404
     assert client.get("/api/v1/loops/no-such/prices").status_code == 404
+
+
+def test_a_whole_read_with_nothing_in_it_means_all_have_gone(kept):
+    _, db = kept
+    assert sweep.store(db, [data.prices("car-prices", "2026-01-03T07:00:00Z", [])]) == (1, 0)
+    got = prices.view(db, "car-prices", "UTC")
+    assert (len(got["items"]), len(got["gone"])) == (0, 4)
+
+
+def test_a_loop_keeps_to_one_currency(kept):
+    _, db = kept
+    other = {**data.prices("car-prices", "2026-01-03T07:00:00Z", [(*data.CAR_A, 1)]), "money": "$"}
+    assert sweep.store(db, [other]) == (0, 1)
+
+
+def test_a_read_sent_twice_with_other_items_keeps_the_first(kept):
+    _, db = kept
+    before = tables(db)
+    sweep.store(db, [data.prices("car-prices", "2026-01-02T07:00:00Z", [("z", "Van", "", 5)])])
+    assert tables(db) == before
+
+
+def test_pence_are_shown_and_noise_is_not(made):
+    client, db, _ = made
+    for day, price in ((1, 199.99), (2, 199.80)):
+        sweep.store(
+            db, [data.prices("car-prices", f"2026-01-0{day}T07:00:00Z", [(*data.CAR_A, price)])]
+        )
+    for day, price in ((1, 0.3), (2, 0.30000000000000004)):
+        rec = data.prices("feed-digest", f"2026-01-0{day}T07:00:00Z", [(*data.CAR_A, price)])
+        sweep.store(db, [{**rec, "mark": ""}])
+    item = client.get("/api/v1" + PATH).json()["items"][0]
+    assert (item["price_text"], item["badge_label"]) == ("£199.80", "Down £0.19")
+    assert client.get("/loops/feed-digest/prices").status_code == 200

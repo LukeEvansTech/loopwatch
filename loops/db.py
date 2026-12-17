@@ -86,14 +86,15 @@ CREATE TABLE IF NOT EXISTS price_items (
     title TEXT NOT NULL,
     detail TEXT NOT NULL,
     seen TEXT NOT NULL,
-    PRIMARY KEY (loop, url)
+    PRIMARY KEY (loop, source, url)
 );
 CREATE TABLE IF NOT EXISTS price_points (
     loop TEXT NOT NULL,
+    source TEXT NOT NULL,
     url TEXT NOT NULL,
     at TEXT NOT NULL,
     price REAL NOT NULL,
-    PRIMARY KEY (loop, url, at)
+    PRIMARY KEY (loop, source, url, at)
 );
 """
 

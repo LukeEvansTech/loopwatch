@@ -23,7 +23,7 @@
       "price_text": "£20,250",
       "badge_label": "Down £750",
       "tone": "ok",
-      "seen_text": "Listed since 30 Dec or earlier",
+      "seen_text": "First seen 30 Dec or earlier",
       "history_text": "£21,000 on 30 Dec, £20,750 on 31 Dec, £20,250 on 1 Jan"
     },
     {
@@ -35,7 +35,7 @@
       "price_text": "£22,500",
       "badge_label": "Up £500",
       "tone": "warn",
-      "seen_text": "Listed since 30 Dec or earlier",
+      "seen_text": "First seen 30 Dec or earlier",
       "history_text": "£22,000 on 30 Dec, £22,500 on 1 Jan"
     }
   ],
@@ -50,7 +50,7 @@
       "price_text": "£20,000",
       "badge_label": null,
       "tone": "plain",
-      "seen_text": "Listed 30 Dec to 31 Dec",
+      "seen_text": "Seen 30 Dec to 31 Dec",
       "history_text": null
     }
   ],

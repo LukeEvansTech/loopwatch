@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import math
 import sqlite3
 import statistics
 from typing import Any
@@ -25,12 +24,30 @@ EMPTY = ("No prices yet", "Prices appear here once a read of them is stored.")
 TREND_EMPTY = "The chart starts with the second day of prices."
 MAX_ITEMS = 2000
 TEXT_MAX = 300
+URL_MAX = 2000
+PRICE_MAX = 1e9
 
 
 def _price(raw: Any) -> float | None:
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+    """A price to the penny, or None for anything that is not one (a huge number, NaN, 0)."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not 0 < raw < PRICE_MAX:
         return None
-    return float(raw) if math.isfinite(raw) and raw > 0 else None
+    return round(float(raw), 2) or None
+
+
+def _link(raw: Any) -> str:
+    """An address the page will draw as a link, or ""."""
+    if not (isinstance(raw, str) and raw.startswith("https://") and len(raw) <= URL_MAX):
+        return ""
+    try:
+        return raw if pages.href(raw) else ""
+    except ValueError:
+        return ""
+
+
+def _amount(value: float, money: str) -> str:
+    """Whole, or with its pence when it has some, however large it is."""
+    return chart.amount(value, money, 1.0 if value.is_integer() else 0.01)
 
 
 def _text(raw: Any) -> str:
@@ -48,42 +65,53 @@ def _decoded(rec: dict, name: str) -> Any:
 
 def store(c: sqlite3.Connection, loop: str, rec: dict) -> bool:
     """Keep one read. False, and nothing stored, when it is not in the agreed shape. The same
-    read again changes nothing, and reads may arrive in any order."""
+    read again changes nothing, and reads may arrive in any order. A whole read with no items is
+    kept: it says everything has gone."""
     at, source, raw = stamp(rec.get("read_at")), _text(rec.get("source")), _decoded(rec, "items")
-    if not (at and source and isinstance(raw, list) and 0 < len(raw) <= MAX_ITEMS):
+    complete, money = _decoded(rec, "complete") is True, _text(rec.get("money"))[:3]
+    if not (at and source and isinstance(raw, list) and len(raw) <= MAX_ITEMS):
+        return False
+    if not (raw or complete):
+        return False
+    # One currency a loop: prices in two could not share a chart or a comparison.
+    if c.execute(
+        "SELECT 1 FROM price_reads WHERE loop = ? AND money != ?", (loop, money)
+    ).fetchone():
         return False
     items = []
     for i in raw:
         if not isinstance(i, dict):
             return False
-        price, url, title = _price(i.get("price")), i.get("url"), _text(i.get("title"))
-        if not (price and title and isinstance(url, str) and url.startswith("https://")):
+        price, url, title = _price(i.get("price")), _link(i.get("url")), _text(i.get("title"))
+        if not (price and title and url):
             return False
-        items.append((url[:1000], title, _text(i.get("detail")), price))
-    c.execute(
+        items.append((url, title, _text(i.get("detail")), price))
+    added = c.execute(
         "INSERT INTO price_reads (loop, source, at, complete, money, mark, mark_label)"
         " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (
             loop,
             source,
             at,
-            _decoded(rec, "complete") is True,
-            _text(rec.get("money"))[:3],
+            complete,
+            money,
             _price(_decoded(rec, "mark")),
             _text(rec.get("mark_label")),
         ),
-    )
+    ).rowcount
+    if not added:
+        return True
     for url, title, detail, price in items:
         c.execute(
             "INSERT INTO price_items (loop, url, source, title, detail, seen) VALUES (?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT(loop, url) DO UPDATE SET source = excluded.source, title = excluded.title,"
+            " ON CONFLICT(loop, source, url) DO UPDATE SET title = excluded.title,"
             " detail = excluded.detail, seen = excluded.seen WHERE excluded.seen > price_items.seen",
             (loop, url, source, title, detail, at),
         )
         c.execute(
-            "INSERT INTO price_points (loop, url, at, price) VALUES (?, ?, ?, ?)"
+            "INSERT INTO price_points (loop, source, url, at, price) VALUES (?, ?, ?, ?, ?)"
             " ON CONFLICT DO NOTHING",
-            (loop, url, at, price),
+            (loop, source, url, at, price),
         )
     return True
 
@@ -117,25 +145,25 @@ def _item(row: Any, points: list[Any], read: Any, first_read: str, day: Any) -> 
         badge = ("New", "ok")
     elif change:
         word, tone = ("Down", "ok") if change < 0 else ("Up", "warn")
-        badge = (f"{word} {chart.amount(abs(change), money)}", tone)
+        badge = (f"{word} {_amount(abs(round(change, 2)), money)}", tone)
     start, end = day(points[0]["at"]), day(points[-1]["at"])
     seen = f"First seen {start}"
     if not row["listed"]:
-        seen = f"Listed {start} to {end}" if start != end else f"Listed {start}"
+        seen = f"Seen {start} to {end}" if start != end else f"Seen {start}"
     elif points[0]["at"] == first_read:  # it may have been listed long before
-        seen = f"Listed since {start} or earlier"
+        seen = f"First seen {start} or earlier"
     return {
         "url": row["url"],
         "title": row["title"],
         "detail": row["detail"] or None,
         "source": row["source"],
         "price": now,
-        "price_text": chart.amount(now, money),
+        "price_text": _amount(now, money),
         "badge_label": badge[0] if badge else None,
         "tone": badge[1] if badge else "plain",
         "seen_text": seen,
         "history_text": (
-            ", ".join(f"{chart.amount(p['price'], money)} on {day(p['at'])}" for p in moves)
+            ", ".join(f"{_amount(p['price'], money)} on {day(p['at'])}" for p in moves)
             if len(moves) > 1
             else None
         ),
@@ -185,9 +213,24 @@ def _panel(daily: list[tuple[str, float, float]], drawn: dict, read: Any) -> dic
     ticks = chart.value_ticks(min(values), max(values))  # as chart.line placed its axis
     out["ticks"] = [{"value": v, "label": y["label"]} for v, y in zip(ticks, drawn["y"])]
     if mark:
-        label, value = drawn["refs"][0]["label"], chart.amount(mark, money)
+        label, value = drawn["refs"][0]["label"], _amount(mark, money)
         out["refs"] = [{"label": label, "value": mark, "value_label": value}]
     return out
+
+
+def _stored(c: sqlite3.Connection, loop: str) -> tuple[list[Any], list[Any], list[Any]]:
+    """A loop's reads, its items and every price, oldest first."""
+    return (
+        c.execute("SELECT * FROM price_reads WHERE loop = ? ORDER BY at", (loop,)).fetchall(),
+        # Gone is for a whole read to say: a part read may have stepped over the item.
+        c.execute(
+            "SELECT i.*, NOT EXISTS (SELECT 1 FROM price_reads r WHERE r.loop = i.loop"
+            " AND r.source = i.source AND r.complete AND r.at > i.seen) AS listed"
+            " FROM price_items i WHERE i.loop = ?",
+            (loop,),
+        ).fetchall(),
+        c.execute("SELECT * FROM price_points WHERE loop = ? ORDER BY at", (loop,)).fetchall(),
+    )
 
 
 def view(db: DB, loop: str, tz: str) -> dict[str, Any]:
@@ -201,7 +244,9 @@ def view(db: DB, loop: str, tz: str) -> dict[str, Any]:
         d = _local(at, zone)
         return f"{d.day} {d:%b}"
 
-    reads = db.all("SELECT * FROM price_reads WHERE loop = ? ORDER BY at", loop)
+    with db.tx() as c:
+        c.execute("BEGIN")  # one snapshot: a read stored in between would not fit the rest
+        reads, rows, points = _stored(c, loop)
     out: dict[str, Any] = {
         "title": TITLE,
         "summary": None,
@@ -217,24 +262,14 @@ def view(db: DB, loop: str, tz: str) -> dict[str, Any]:
         return out
     newest = {r["source"]: r for r in reads}
     oldest = {r["source"]: r["at"] for r in reversed(reads)}
-    # Gone is for a whole read to say: a part read may have stepped over the item.
-    rows = db.all(
-        "SELECT i.*, NOT EXISTS (SELECT 1 FROM price_reads r WHERE r.loop = i.loop"
-        " AND r.source = i.source AND r.complete AND r.at > i.seen) AS listed"
-        " FROM price_items i WHERE i.loop = ?",
-        loop,
-    )
-    points = db.all(
-        "SELECT p.*, i.source FROM price_points p JOIN price_items i USING (loop, url)"
-        " WHERE p.loop = ? ORDER BY p.at",
-        loop,
-    )
-    by_url: dict[str, list[Any]] = {}
+    by_item: dict[tuple[str, str], list[Any]] = {}
     for p in points:
-        by_url.setdefault(p["url"], []).append(p)
-    made = [
-        (r, _item(r, by_url[r["url"]], newest[r["source"]], oldest[r["source"]], day)) for r in rows
-    ]
+        by_item.setdefault((p["source"], p["url"]), []).append(p)
+    made = []
+    for r in rows:
+        source = r["source"]
+        prices = by_item[source, r["url"]]
+        made.append((r, _item(r, prices, newest[source], oldest[source], day)))
     out["items"] = sorted((i for r, i in made if r["listed"]), key=lambda i: (i["price"], i["url"]))
     gone = sorted((x for x in made if not x[0]["listed"]), key=lambda x: x[0]["seen"], reverse=True)
     out["gone"] = [i for _, i in gone]
@@ -244,7 +279,7 @@ def view(db: DB, loop: str, tz: str) -> dict[str, Any]:
     words = [f"{pages.count(len(out['items']), 'item', sep=True)} listed"]
     refs = []
     if mark:
-        label = f"{last['mark_label'] or 'Your price'}, {chart.amount(mark, money)}"
+        label = f"{last['mark_label'] or 'Your price'}, {_amount(mark, money)}"
         refs = [(mark, label)]
         under = sum(i["price"] < mark for i in out["items"])
         words.append(f"{under} below {label[0].lower()}{label[1:]}")
