@@ -50,6 +50,16 @@ MISSED = "No run started at the time one was due."
 NEEDS_TITLE = "Needs you"
 NEEDS_EMPTY = ("Nothing needs you", "No loop's last run asked for a person.")
 OPEN_RUN = "Open the run"
+
+
+def alert_choice(enabled: bool, revision: int) -> dict[str, Any]:
+    return {"label": "Alert me when this loop finishes", "enabled": enabled, "revision": revision}
+
+
+def alert_outcome(key: str) -> str:
+    return OUTCOMES.get(key, ("Finished", "plain"))[0]
+
+
 OPEN_PROMPT = "Prompt on GitHub"
 RETIRED_TITLE = "Retired"
 STATE_TITLE = "Saved state"

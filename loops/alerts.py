@@ -43,11 +43,7 @@ def _choice(c: sqlite3.Connection, slug: str) -> dict[str, Any]:
     row = c.execute("SELECT * FROM loop_alerts WHERE slug = ?", (slug,)).fetchone()
     enabled = bool(row["enabled"]) if row else _default(c, slug)
     # Distinguish both automatic defaults from all explicit revisions.
-    return {
-        "label": "Alert me when this loop finishes",
-        "enabled": enabled,
-        "revision": row["revision"] if row else -int(enabled),
-    }
+    return view.alert_choice(enabled, row["revision"] if row else -int(enabled))
 
 
 def preference(db: DB, slug: str, change: Change | None = None) -> dict[str, Any]:
@@ -63,7 +59,7 @@ def preference(db: DB, slug: str, change: Change | None = None) -> dict[str, Any
         )
         if not change.enabled:
             c.execute(
-                "UPDATE loop_deliveries SET state='muted' WHERE state IN ('pending','failed')"
+                "UPDATE loop_deliveries SET state='muted' WHERE state IN ('pending','failed','sending')"
                 " AND run_id IN (SELECT id FROM loop_runs WHERE loop = ?)",
                 (slug,),
             )
@@ -72,6 +68,8 @@ def preference(db: DB, slug: str, change: Change | None = None) -> dict[str, Any
 
 def _queue(db: DB, began: float) -> None:
     with db.tx() as c:
+        # A restart after a claim reuses the same durable FieldKit receipt.
+        c.execute("UPDATE loop_deliveries SET state='pending' WHERE state='sending'")
         first = c.execute(
             "INSERT OR IGNORE INTO alert_baseline (id, at) VALUES (1, ?)",
             (dt.datetime.fromtimestamp(began, dt.timezone.utc).strftime(status.FORMAT),),
@@ -84,6 +82,22 @@ def _queue(db: DB, began: float) -> None:
         )
 
 
+def _claim(db: DB, row: sqlite3.Row) -> bool:
+    # Recheck immediately before delivery. A switch can cancel the rest of a batch.
+    with db.tx() as c:
+        c.execute("BEGIN IMMEDIATE")
+        slug = row["loop"]
+        if not catalogue.SLUG.fullmatch(slug) or not RUN_ID.fullmatch(row["run"]):
+            state = "invalid"
+        else:
+            state = "sending" if _choice(c, slug)["enabled"] else "muted"
+        claimed = c.execute(
+            "UPDATE loop_deliveries SET state=? WHERE run_id=? AND state IN ('pending','failed')",
+            (state, row["id"]),
+        )
+        return state == "sending" and claimed.rowcount == 1
+
+
 def dispatch(db: DB, s: Settings, began: float) -> None:
     """Called under the read lock. A retry uses the same receipt, including after a restart."""
     _queue(db, began)
@@ -92,24 +106,20 @@ def dispatch(db: DB, s: Settings, began: float) -> None:
         " WHERE d.state IN ('pending','failed') ORDER BY r.finished, r.id"
     ):
         slug, run = row["loop"], row["run"]
-        if not catalogue.SLUG.fullmatch(slug) or not RUN_ID.fullmatch(run):
-            state = "invalid"
-        elif not preference(db, slug)["enabled"]:
-            state = "muted"
-        else:
-            label = view.OUTCOMES.get(row["outcome"], ("Finished", "plain"))[0]
-            state = delivery.deliver(
-                db,
-                s.common,
-                f"loop:{slug}:{run}",
-                slug,
-                label,
-                s.common.link(f"/runs/{row['id']}"),
-                "Open run",
-                open=f"runs/{slug}/{run}",
-            ).phone
+        if not _claim(db, row):
+            continue
+        state = delivery.deliver(
+            db,
+            s.common,
+            f"loop:{slug}:{run}",
+            slug,
+            view.alert_outcome(row["outcome"]),
+            s.common.link(f"/runs/{row['id']}"),
+            view.OPEN_RUN,
+            open=f"runs/{slug}/{run}",
+        ).phone
         with db.tx() as c:
             c.execute(
-                "UPDATE loop_deliveries SET state=? WHERE run_id=? AND state IN ('pending','failed')",
-                (state, row["id"]),
+                "UPDATE loop_deliveries SET state=? WHERE run_id=? AND (state='sending' OR ? IN ('sent','unknown'))",
+                (state, row["id"], state),
             )

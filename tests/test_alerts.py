@@ -97,3 +97,32 @@ def test_crash_is_reported_without_channel_urls(settings, monkeypatch):
         sweep.run(db, s)
     assert calls[0][:3] == ("", "Problem: the read crashed", "RuntimeError")
     assert db.one("SELECT status FROM runs")["status"] == "failed"
+
+
+def test_mute_then_unmute_during_delivery_cancels_remaining_run(made, monkeypatch):
+    _, db, s = made
+    alerts.dispatch(db, s, 0)
+    calls = []
+
+    def send(_db, _common, event, *_args, **_kwargs):
+        calls.append(event)
+        alerts.preference(db, "cert-watch", alerts.Change(enabled=False, revision=-1))
+        alerts.preference(db, "cert-watch", alerts.Change(enabled=True, revision=1))
+        return alerts.delivery.Result((), "sent")
+
+    monkeypatch.setattr(alerts.delivery, "deliver", send)
+    records = [
+        data.finish("cert-watch", run, "2030-01-01T10:00:00Z", "changed", "", 86400, 1)
+        for run in ("91-3", "91-4")
+    ]
+    sweep.store(db, records)
+    alerts.dispatch(db, s, 0)
+    alerts.dispatch(db, s, 0)
+    assert calls == ["loop:cert-watch:91-3"]
+    assert [
+        r["state"]
+        for r in db.all(
+            "SELECT d.state FROM loop_deliveries d JOIN loop_runs r ON r.id=d.run_id"
+            " WHERE r.run IN ('91-3','91-4') ORDER BY r.run"
+        )
+    ] == ["sent", "muted"]
