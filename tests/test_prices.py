@@ -82,6 +82,7 @@ def test_a_part_read_calls_nothing_gone_and_stays_off_the_chart(kept):
     [
         {"read_at": "yesterday"},
         {"read_at": "9999-12-31T23:59:59Z"},
+        {"read_at": "0001-01-01T00:00:00Z"},
         {"complete": "perhaps"},
         {"source": ""},
         {"money": ""},

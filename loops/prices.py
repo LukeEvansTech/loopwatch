@@ -82,7 +82,7 @@ def _store(c: sqlite3.Connection, loop: str, rec: dict) -> bool:
     at, source, raw = stamp(rec.get("read_at")), _text(rec.get("source")), _decoded(rec, "items")
     complete, money = _decoded(rec, "complete"), _text(rec.get("money"))[:3]
     soon = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
-    if not isinstance(complete, bool) or at > soon.strftime(FORMAT):
+    if not isinstance(complete, bool) or not "2000" < at < soon.strftime(FORMAT):
         return False
     if not (at and source and isinstance(raw, list) and len(raw) <= MAX_ITEMS):
         return False
