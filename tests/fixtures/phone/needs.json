@@ -11,6 +11,8 @@
       "state": "ok",
       "state_label": "OK",
       "tone": "ok",
+      "last_outcome": "Changed",
+      "last_finish_text": "Fri 2 Jan 2026, 06:04",
       "summary": "sdd is at 91%: warned once.",
       "last_run_at": "2026-01-02T06:00:01Z",
       "last_run_text": "Fri 2 Jan 2026, 06:00",

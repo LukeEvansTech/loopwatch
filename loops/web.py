@@ -1,12 +1,11 @@
 """Pages. Sign-in is the cluster's job: the route sits behind the gateway sign-in. Every page
-and every ``/api/v1`` route is a read of the app's own database. The writes are "Read now",
+reads the app's own database. The writes are alert preferences, "Read now",
 which starts a read of the log store, and two that fieldkit makes: a phone's device token, and
 the version of the phone app that last called. Nothing here changes a loop or anything outside
 the database."""
 
 from __future__ import annotations
 
-import re
 import threading
 from pathlib import Path
 from typing import Any
@@ -17,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from fieldkit import api, design, guard, mail, markdown, metrics, pages, runs, scheduler
 from fieldkit.db import DB
 
-from . import catalogue, sweep, view
+from . import alerts, catalogue, sweep, view
 from .config import Settings
 from .db import open_db
 
@@ -33,7 +32,6 @@ TABS = [
 ]
 # What one of the app's own reads counts.
 ITEMS = ("record", "records")
-RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:-]{0,79}")
 READ_CODES = {
     "started": ("ok", "Read started."),
     "busy": ("warn", "A read is already going."),
@@ -138,11 +136,22 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
     def mailed_run(request: Request, slug: str, run: str):
         row = db.one("SELECT id FROM loop_runs WHERE loop = ? AND run = ?", slug, run)
         if row is not None:
-            return RedirectResponse(f"/runs/{row['id']}", status_code=302)
-        if not (catalogue.SLUG.fullmatch(slug) and RUN_ID.fullmatch(run)):
+            target = f"/runs/{row['id']}"
+            if request.query_params.get("fk_open") == f"runs/{slug}/{run}":
+                target = pages.href(target, fk_open=f"runs/{slug}/{run}")
+            return RedirectResponse(target, status_code=302)
+        if not (catalogue.SLUG.fullmatch(slug) and alerts.RUN_ID.fullmatch(run)):
             raise pages.not_found("Run not found", "Open Runs", "/runs")
         known = loop_row(slug) is not None
-        return page(request, "waiting.html", "runs", slug=slug, known=known, empty=view.RUN_WAITING)
+        return page(
+            request,
+            "waiting.html",
+            "runs",
+            slug=slug,
+            known=known,
+            retry=request.url.path,
+            empty=view.RUN_WAITING,
+        )
 
     @app.get("/runs", response_class=HTMLResponse)
     def all_runs(request: Request):
@@ -249,9 +258,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
 
 def phone(app: FastAPI, db: DB, s: Settings) -> None:
-    """The JSON a phone app reads: the same functions as the pages, so the same words. All
-    read-only (fieldkit writes a phone's device token and its app's version). A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``.
-    """
+    """The JSON a phone app reads: the same functions as the pages, so the same words. A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``."""
     tz = s.common.timezone
 
     @app.get("/api/v1/needs")
@@ -270,6 +277,10 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
             "count_text": found["count_text"],
         }
 
+    @app.put("/api/v1/loops/{slug}/alerts", dependencies=[Depends(guard.same_origin)])
+    def update_alerts(slug: str, change: alerts.Change) -> dict:
+        return alerts.preference(db, slug, change)
+
     @app.get("/api/v1/loops/{slug}")
     def loop_json(request: Request, slug: str) -> dict:
         row = None
@@ -279,6 +290,7 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
             raise api.Problem(404, "No loop by that name.")
         item = view.loop_item(db, row, view.now(), tz, s.repo)
         return {
+            "alert": alerts.preference(db, slug),
             "loop": {**item, "lines": view.loop_facts(item)},
             "runs": run_page(request, slug, ""),
             "needs_title": view.NEEDS_TITLE,
@@ -323,7 +335,7 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
         return api.runs_page(db, runs.Ledger(), api.page_number(request), items=ITEMS)
 
     # api.mount adds the phone's device routes (PUT and DELETE /api/v1/devices/{token}) and the
-    # empty alert history: a phone registers once at first launch. The app sends no push alert.
+    # alert history shared with the phone.
     api.mount(
         app,
         name=APP,

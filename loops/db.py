@@ -52,6 +52,20 @@ CREATE TABLE IF NOT EXISTS loops (
     schedule TEXT NOT NULL DEFAULT '',
     listed INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS loop_alerts (
+    slug TEXT PRIMARY KEY REFERENCES loops(slug),
+    enabled INTEGER NOT NULL,
+    revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS alert_baseline (
+    id INTEGER PRIMARY KEY CHECK(id = 1),
+    at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS loop_deliveries (
+    run_id INTEGER PRIMARY KEY REFERENCES loop_runs(id),
+    state TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS delivery_state ON loop_deliveries(state);
 """
 
 

@@ -231,6 +231,8 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
         "state": key,
         "state_label": label,
         "tone": tone,
+        "last_outcome": word(finish["outcome"], OUTCOMES)[0] if finish else None,
+        "last_finish_text": _when(finish["finished"], tz) if finish else None,
         "summary": (finish["summary"] if finish is not None else "") or None,
         "last_run_at": _iso(newest["at"]) if newest is not None else None,
         "last_run_text": _when(newest["at"], tz) if newest is not None else None,

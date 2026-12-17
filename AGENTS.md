@@ -4,7 +4,7 @@ Loops: a read-only dashboard for scheduled agent runs. `README.md` covers what i
 to run it; this file holds what the code does not say.
 
 Where it differs from the family's specification (fieldkit `APP.md`, "An app that does less, or
-more"): it sends no alert or mail, so it has no Notifications tab or push commands; its ledger
+more"): it sends native outcomes only and has no mail or Pushover; its ledger
 is of Reads, shown at `/reads` by the shared runs page with `noun="read"`; `/runs` and its own
 `/api/v1/runs`, registered ahead of `api.mount`, are the loops' runs; and the repository keeps
 the older name `loopwatch`. One thing the specification does not cover: there is no `seen`
@@ -25,9 +25,9 @@ table, since the app stores records and watches nothing for news.
 ## Review rules
 
 - **Read-only.** No page or route changes anything except "Read now", which starts a read,
-  and the phone's device routes, which keep or forget its token in this app's own database.
+  the guarded alert switch and the phone's device routes, which keep or forget its token in this app's own database.
   One thing is kept on any phone request: the phone app's version, when it changed, in the same
-  database, so `/open` knows whether the app can open a mail's link.
+  database. Mail links always have a web destination.
   The app never writes to the log store, to GitHub or to a loop.
 - **The Report is a security boundary.** Its text was written by a model that read outside
   mail and web pages. `fieldkit.markdown` is the only code that turns it into markup: a small

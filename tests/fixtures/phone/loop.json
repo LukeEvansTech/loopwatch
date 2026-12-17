@@ -1,4 +1,9 @@
 {
+  "alert": {
+    "label": "Alert me when this loop finishes",
+    "enabled": true,
+    "revision": -1
+  },
   "loop": {
     "slug": "cert-watch",
     "name": "cert-watch",
@@ -7,6 +12,8 @@
     "state": "stale",
     "state_label": "Stale",
     "tone": "bad",
+    "last_outcome": "Partial",
+    "last_finish_text": "Fri 2 Jan 2026, 07:01",
     "summary": "Read 5 of 6 hosts.",
     "last_run_at": "2026-01-02T07:00:00Z",
     "last_run_text": "Fri 2 Jan 2026, 07:00",
