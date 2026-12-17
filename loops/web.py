@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from fieldkit import api, design, guard, mail, markdown, metrics, pages, runs, scheduler
 from fieldkit.db import DB
 
-from . import alerts, catalogue, sweep, view
+from . import alerts, catalogue, prices, sweep, view
 from .config import Settings
 from .db import open_db
 
@@ -125,11 +125,20 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             "loop.html",
             "loops",
             loop=item,
+            prices=prices.link(db, slug),
             facts=view.loop_facts(item),
             runs=found,
             pg=pages.pager(found["page"], view.PER_PAGE, found["total"]),
             empty=view.RUNS_EMPTY,
         )
+
+    @app.get("/loops/{slug}/prices", response_class=HTMLResponse)
+    def loop_prices(request: Request, slug: str):
+        row = loop_row(slug)
+        if row is None:
+            raise pages.not_found("Loop not found", "Open Loops", "/loops")
+        item = view.loop_item(db, row, view.now(), tz, s.repo)
+        return page(request, "prices.html", "loops", loop=item, prices=prices.view(db, slug, tz))
 
     # The address a loop's mail carries. Mails already sent keep it, so it must not change.
     @app.get("/loops/{slug}/runs/{run}", response_class=HTMLResponse)
@@ -281,16 +290,26 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     def update_alerts(slug: str, change: alerts.Change) -> dict:
         return alerts.preference(db, slug, change)
 
-    @app.get("/api/v1/loops/{slug}")
-    def loop_json(request: Request, slug: str) -> dict:
+    def known(slug: str):
         row = None
         if catalogue.SLUG.fullmatch(slug):
             row = db.one("SELECT * FROM loops WHERE slug = ?", slug)
         if row is None:
             raise api.Problem(404, "No loop by that name.")
+        return row
+
+    @app.get("/api/v1/loops/{slug}/prices")
+    def prices_json(slug: str) -> dict:
+        found = prices.view(db, known(slug)["slug"], tz)
+        return {k: v for k, v in found.items() if k != "chart"}  # the page's own geometry
+
+    @app.get("/api/v1/loops/{slug}")
+    def loop_json(request: Request, slug: str) -> dict:
+        row = known(slug)
         item = view.loop_item(db, row, view.now(), tz, s.repo)
         return {
             "alert": alerts.preference(db, slug),
+            "prices": prices.link(db, slug),
             "loop": {**item, "lines": view.loop_facts(item)},
             "runs": run_page(request, slug, ""),
             "needs_title": view.NEEDS_TITLE,

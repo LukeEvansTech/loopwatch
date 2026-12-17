@@ -66,6 +66,36 @@ CREATE TABLE IF NOT EXISTS loop_deliveries (
     state TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS delivery_state ON loop_deliveries(state);
+-- Prices a loop follows, kept for good: each read of a source, each item by its link with its
+-- newest words, and the item's price at every read that listed it. mark is a price to compare
+-- with; complete is 0 when the read did not see the whole list.
+CREATE TABLE IF NOT EXISTS price_reads (
+    loop TEXT NOT NULL,
+    source TEXT NOT NULL,
+    at TEXT NOT NULL,
+    complete INTEGER NOT NULL,
+    money TEXT NOT NULL,
+    mark REAL,
+    mark_label TEXT NOT NULL,
+    PRIMARY KEY (loop, source, at)
+);
+CREATE TABLE IF NOT EXISTS price_items (
+    loop TEXT NOT NULL,
+    url TEXT NOT NULL,
+    source TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    seen TEXT NOT NULL,
+    PRIMARY KEY (loop, source, url)
+);
+CREATE TABLE IF NOT EXISTS price_points (
+    loop TEXT NOT NULL,
+    source TEXT NOT NULL,
+    url TEXT NOT NULL,
+    at TEXT NOT NULL,
+    price REAL NOT NULL,
+    PRIMARY KEY (loop, source, url, at)
+);
 """
 
 

@@ -20,6 +20,8 @@ and `/metrics` behind one.
   A scheduled time at which no run started is a row of its own.
 - **A run's page**: outcome, summary, times, the sources it covered and those blocked, what it
   needs from a person, its note, model and saved state, and its report.
+- **A loop's prices**, for a loop that follows some: the cheapest and middle price each day, every
+  item listed now with its link, price and price history, and the items that have gone.
 - **Runs**: every run of every loop, filtered by loop and outcome.
 - **Reads**: this app's own reads of the log store.
 
@@ -58,6 +60,21 @@ repository's contents and nothing else.
 | `LOOPS_SCHEDULE`      | `*/5 * * * *` | when the app reads the log store                   |
 | `LOOPS_DATA`          | `./data`      | where the database lives                           |
 
+## Price records
+
+A loop, or a job that reads for it, can have the prices it finds kept. One record in the loop's
+own stream is one read of one source:
+
+| Field      | What                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `event`    | `prices`                                                                                                |
+| `read_at`  | when the source was read, UTC, to the second; the same source and time again is ignored                 |
+| `source`   | the site's name                                                                                         |
+| `complete` | `true` when every listing was read; only then can an item count as gone                                 |
+| `money`    | the currency sign, the same in every read of a loop                                                     |
+| `mark`     | optional: a price to compare with, named by `mark_label`                                                |
+| `items`    | a JSON list of `{"url", "title", "detail", "price"}`, `https` links only; empty only in a complete read |
+
 ## Linking to a run
 
 `/loops/{slug}/runs/{run}`, with the `run` value of the loop's own records, opens that run's page.
@@ -71,7 +88,7 @@ whose browser calls itself a Mac. For a loop's own page: `to=/loops/{slug}` and 
 
 ## For a phone app
 
-Read-only JSON under `/api/v1`: `needs`, `loops`, `loops/{slug}`, `runs` (with the page's
+Read-only JSON under `/api/v1`: `needs`, `loops`, `loops/{slug}`, `loops/{slug}/prices`, `runs` (with the page's
 `loop` and `outcome` filters), `runs/{id}`, `loops/{slug}/runs/{run}` (a run by the ID its loop
 knows), `reads` and `status`. Every label, tone and time wording is sent ready to show; a report
 is sent as `report_blocks`. Examples are in

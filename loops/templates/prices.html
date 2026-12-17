@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}
+{% block title %}{{ loop.name }} prices{% endblock %}
+{% macro rows(items) %}
+<table>
+  <thead><tr><th>Item</th><th>Price</th><th>Listed</th></tr></thead>
+  <tbody>
+    {% for i in items %}
+    <tr>
+      <td><a href="{{ fk.href(i.url) }}" target="_blank" rel="noopener noreferrer">{{ i.title }}</a><br><span class="muted">{{ [i.detail, i.source] | select | join(" · ") }}</span></td>
+      <td data-label="Price"><b class="num">{{ i.price_text }}</b>{% if i.badge_label %} {{ fkp.badge(i.badge_label, i.tone) }}{% endif %}</td>
+      <td data-label="Listed" class="wide">{{ i.seen_text }}{% if i.history_text %}<br><span class="muted">{{ i.history_text }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% block main %}
+{{ fkp.page_head(prices.title, level=1, sub=prices.summary or "", crumbs=[("Loops", "/loops"), (loop.name, loop.path)]) }}
+{% if prices["items"] or prices.gone %}
+<section class="panel">
+  {{ fkp.panel_head(prices.trend.title) }}
+  <div class="pad">{{ fkp.chart(prices.chart, desc=prices.summary, empty_text=prices.trend.empty_text or "", value_head="Price") }}</div>
+</section>
+<section class="panel">{{ rows(prices["items"]) }}</section>
+{% if prices.gone %}
+{% call fkp.fold(prices.gone_title, prices.gone | length) %}{{ rows(prices.gone) }}{% endcall %}
+{% endif %}
+{% else %}
+{{ fkp.empty(prices.empty_title, prices.empty_text) }}
+{% endif %}
+{% endblock %}
