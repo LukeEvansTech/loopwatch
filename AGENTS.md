@@ -44,7 +44,7 @@ table, since the app stores records and watches nothing for news.
 - **Freshness follows the recorder.** `status.py` mirrors the recorder's own status rule; if
   that rule changes, change both and the tests.
 - **Page and phone share their words.** Every label, tone and time wording comes from one
-  function in `view.py`; a phone route sends strings or null, never a code for the phone to
+  function in `view.py` (a loop's prices: in `prices.py`); a phone route sends strings or null, never a code for the phone to
   word.
 - **Nothing private in the repository.** No real hostnames, loop names or tokens; tests use
   invented loops and make secret-shaped values at runtime.
