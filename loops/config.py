@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from fieldkit import net
 from fieldkit.config import Common, env_str
@@ -31,7 +31,7 @@ def load() -> Settings:
     if not LABEL.fullmatch(logs_app):  # it is written into a query
         raise ValueError("LOOPS_LOGS_APP must be letters, digits, dot, dash or underscore")
     s = Settings(
-        common=Common.load("LOOPS"),
+        common=replace(Common.load("LOOPS"), apprise_urls=""),
         schedule=env_str("LOOPS_SCHEDULE", "*/5 * * * *"),
         logs_url=env_str("LOOPS_LOGS_URL").rstrip("/"),
         logs_app=logs_app,

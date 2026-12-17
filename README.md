@@ -77,8 +77,17 @@ knows), `reads` and `status`. Every label, tone and time wording is sent ready t
 is sent as `report_blocks`. Examples are in
 `tests/fixtures/phone/`. A phone registers and removes its device token with `PUT` and
 `DELETE /api/v1/devices/{token}`. Any phone request also keeps the version of the app that called,
-for `/open`. Nothing else is written. `notifications` is the alert history, empty because the app
-sends no push alert yet.
+for diagnostics. The loop detail includes its alert label, enabled value and revision.
+Send the new boolean and last revision to `PUT /api/v1/loops/{slug}/alerts`. A stale
+write returns 409. The switch affects this loop across registered phones.
+
+Daily and less frequent loops start on. Frequent and unknown schedules start off.
+The first successful read is silent. Subsequent finishes use the run ID for a durable
+delivery receipt, so overlapping reads and restarts do not repeat an accepted alert.
+Turning a loop off cancels outstanding retries, including failures. Read crashes are
+reported separately. Set `APNS_TOPIC`, `APNS_KEY_ID`, `APNS_TEAM_ID` and
+`APNS_PRIVATE_KEY_B64` to enable native delivery. Loops ignores `APPRISE_URLS` and
+never includes record text in alerts. The phone can read history at `/api/v1/notifications`.
 
 ## Run it
 

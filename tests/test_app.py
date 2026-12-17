@@ -206,20 +206,20 @@ def test_a_mails_button_opens_the_app_only_on_an_iphone_whose_app_can(made):
 
     iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)"
     page = (302, "/loops/disk-health/runs/1-2")
-    in_app = (302, "loops://open?path=runs%2Fdisk-health%2F1-2")
-    assert goes_to(link, iphone) == page  # no phone app has called yet
+    mobile = (302, page[1] + "?fk_open=runs%2Fdisk-health%2F1-2")
+    assert goes_to(link, iphone) == mobile  # no phone app has called yet
     refused = {"User-Agent": "Loops/0.3.1 (8; iOS 27.2)", "Host": "evil.example.test"}
     assert client.get("/api/v1/status", headers=refused).status_code == 400
-    assert goes_to(link, iphone) == page  # a refused request does not count
-    for version, place in (("0.2.2", page), ("0.3.0", in_app), ("0.3.1", in_app)):
+    assert goes_to(link, iphone) == mobile  # a refused request does not count
+    for version in ("0.2.2", "0.3.0", "0.3.1"):
         called = {"User-Agent": f"Loops/{version} (8; iOS 27.2)"}
         assert client.get("/api/v1/status", headers=called).status_code == 200
-        assert goes_to(link, iphone) == place, version
+        assert goes_to(link, iphone) == mobile, version
     assert goes_to(link, "Mozilla/5.0 (Macintosh)") == page
     assert goes_to("/open?to=//evil.example.test&phone=", iphone)[0] == 400
 
 
-def test_nothing_but_read_now_accepts_a_write(made):
+def test_run_and_loop_pages_reject_writes(made):
     client, _, _ = made
     origin = {"Origin": f"https://{HOST}"}
     for path in ("/", "/loops", "/loops/disk-health", "/runs", "/runs/2", "/reads", "/api/v1/runs"):

@@ -1,6 +1,6 @@
 """One read: the loops' records from the log store, and now and then the catalogue.
 
-The app decides nothing and changes nothing outside its own database. Records are kept for
+The app stores records and can tell the phone when a run finishes. Records are kept for
 good and never deleted; a source that could not be read is recorded as failed and what was
 stored before stays as it was.
 """
@@ -11,10 +11,10 @@ import logging
 import time
 from typing import Callable
 
-from fieldkit import runs
+from fieldkit import notify, runs
 from fieldkit.db import DB
 
-from . import catalogue, logs
+from . import alerts, catalogue, logs
 from .config import Settings
 from .status import stamp
 
@@ -186,6 +186,7 @@ def _run(db: DB, s: Settings, trigger: str) -> int:
     if catalogue_due(db, s) or (trigger == "manual" and s.repo):
         jobs.append((CATALOGUE, lambda: read_catalogue(db, s)))
     try:
+        records_at = None
         for name, job in jobs:
             began = time.monotonic()
             try:
@@ -195,9 +196,14 @@ def _run(db: DB, s: Settings, trigger: str) -> int:
                 log.warning("%s not read: %s", name, _why(e))
                 runs.source(db, run_id, name, error=_why(e), seconds=time.monotonic() - began)
                 continue
+            if name == RECORDS:
+                records_at = db.get("logs_read_at", None)
             runs.source(db, run_id, name, count, None, time.monotonic() - began, partial)
-        runs.finish(db, run_id)
+        if records_at is not None:
+            alerts.dispatch(db, s, records_at)
+        runs.finish(db, run_id, common=s.common, noun="read", path="/reads")
     except Exception as e:
-        runs.finish(db, run_id, status="failed", error=_why(e))
+        notify.crashed(db, s.common, e, noun="read", path="/reads")
+        runs.finish(db, run_id, status="failed", error=_why(e), noun="read")
         raise
     return run_id
