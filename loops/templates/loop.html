@@ -3,6 +3,7 @@
 {% block main %}
 {% call fkp.page_head(loop.name, level=1, crumbs=[("Loops", "/loops")], wrap=true) %}
 {{ fkp.badge(loop.state_label, loop.tone) }}
+{% if prices %}<a class="btn" href="{{ fk.href(prices.path) }}">{{ prices.label }}</a>{% endif %}
 {% if loop.prompt_url %}<a class="btn" href="{{ fk.href(loop.prompt_url) }}" rel="noreferrer">{{ loop.prompt_label }}</a>{% endif %}
 {% endcall %}
 <section class="panel pad">

@@ -12,7 +12,7 @@ table, since the app stores records and watches nothing for news.
 
 - Pipeline: `loops/sweep.py` `run()` reads the loops' records from the log store
   (`logs.py`) and, hourly, the catalogue from GitHub (`catalogue.py`), and stores them
-  (`db.py`). Freshness: `status.py`. Wording for pages and phone: `view.py`. Pages and
+  (`db.py`). Prices a loop follows: `prices.py`, stored from `prices` records and worded there. Freshness: `status.py`. Wording for pages and phone: `view.py`. Pages and
   `/api/v1`: `web.py` and `templates/`. The scheduler, run ledger, guard, page macros and
   metrics come from `fieldkit`; change them there, not here.
 - Words: Loop, Run, Summary (the one line a run writes), Report (its longer Markdown). The

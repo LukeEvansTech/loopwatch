@@ -1,6 +1,8 @@
 """Invented loops and their records, as the log store would answer them. The tests and the
 local demo (``scripts/demo.py``) store the same set, through the app's own ``sweep.store``."""
 
+import json
+
 from loops import sweep
 
 NOW = "2026-01-02T12:00:00Z"
@@ -180,6 +182,46 @@ RECORDS = [
         "event": "retire",
         "run": "1766826000-52",
     },
+]
+
+
+def prices(loop, read_at, rows, complete="true", source="Example Motors"):
+    """One read of a source's prices; the log store hands every field back as text."""
+    items = [
+        {"url": f"https://motors.example/{key}", "title": title, "detail": detail, "price": price}
+        for key, title, detail, price in rows
+    ]
+    return {
+        "_time": read_at,
+        "_msg": "prices",
+        "loop": loop,
+        "event": "prices",
+        "source": source,
+        "read_at": read_at,
+        "complete": complete,
+        "money": "£",
+        "mark": "20500",
+        "mark_label": "Your order",
+        "items": json.dumps(items),
+    }
+
+
+CAR_A = ("a", "Estate, blue", "North Motors, Leeds")
+CAR_B = ("b", "Estate, red", "South Motors, Hove")
+CAR_C = ("c", "Saloon, grey", "West Motors, Bath")
+CAR_D = ("d", "Saloon, white", "East Motors, Ely")
+# Not part of RECORDS: a loop that follows prices, for prices' own tests and the demo.
+PRICES = [
+    prices(
+        "car-prices", "2025-12-30T07:00:00Z", [(*CAR_A, 21000), (*CAR_B, 20000), (*CAR_C, 22000)]
+    ),
+    prices(
+        "car-prices", "2025-12-31T07:00:00Z", [(*CAR_A, 20750), (*CAR_B, 20000), (*CAR_C, 22000)]
+    ),
+    prices("car-prices", "2026-01-01T07:00:00Z", [(*CAR_A, 20250), (*CAR_C, 22500)]),
+    prices(
+        "car-prices", "2026-01-02T07:00:00Z", [(*CAR_A, 20250), (*CAR_C, 22500), (*CAR_D, 19950)]
+    ),
 ]
 
 

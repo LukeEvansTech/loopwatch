@@ -14,7 +14,7 @@ from typing import Callable
 from fieldkit import notify, runs
 from fieldkit.db import DB
 
-from . import alerts, catalogue, logs
+from . import alerts, catalogue, logs, prices
 from .config import Settings
 from .status import stamp
 
@@ -114,6 +114,10 @@ def store(db: DB, records: list[dict]) -> tuple[int, int]:
             elif event == "missed":
                 due = stamp(rec.get("due")) or at
                 _upsert(c, loop, f"missed-{due}", due, {"missed": 1})
+            elif event == "prices":
+                if not prices.store(c, loop, rec):
+                    skipped += 1
+                    continue
             elif event not in ("start", "finish", "report") or not (isinstance(run, str) and run):
                 skipped += 1
                 continue

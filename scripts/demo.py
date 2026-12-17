@@ -24,6 +24,7 @@ import uvicorn  # noqa: E402  pylint: disable=wrong-import-position
 from fieldkit import runs  # noqa: E402  pylint: disable=wrong-import-position
 from loops import config  # noqa: E402  pylint: disable=wrong-import-position
 from loops.db import open_db  # noqa: E402  pylint: disable=wrong-import-position
+from loops import sweep  # noqa: E402  pylint: disable=wrong-import-position
 from loops.web import create_app  # noqa: E402  pylint: disable=wrong-import-position
 from tests import data  # noqa: E402  pylint: disable=wrong-import-position
 
@@ -32,7 +33,7 @@ shift = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(data.NOW)
 
 def moved(rec: dict) -> dict:
     out = dict(rec)
-    for key in ("_time", "due"):
+    for key in ("_time", "due", "read_at"):
         if key in out:
             out[key] = (dt.datetime.fromisoformat(out[key][:19] + "+00:00") + shift).isoformat()
     return out
@@ -42,6 +43,7 @@ data.RECORDS[:] = [moved(r) for r in data.RECORDS]
 settings = config.load()
 db = open_db(settings.common.db_path)
 data.seed(db)
+sweep.store(db, [moved(r) for r in data.PRICES])
 db.run("UPDATE runs SET started = ?, finished = ?", runs.now(), runs.now())
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8799
 uvicorn.run(create_app(settings, db), host="127.0.0.1", port=port)

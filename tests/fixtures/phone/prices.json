@@ -1,0 +1,137 @@
+{
+  "title": "Prices",
+  "summary": "3 items listed; 2 below your order, £20,500. Last read Fri 2 Jan 2026, 07:00.",
+  "items": [
+    {
+      "url": "https://motors.example/d",
+      "title": "Saloon, white",
+      "detail": "East Motors, Ely",
+      "source": "Example Motors",
+      "price": 19950.0,
+      "price_text": "£19,950",
+      "badge_label": "New",
+      "tone": "ok",
+      "seen_text": "First seen 2 Jan",
+      "history_text": null
+    },
+    {
+      "url": "https://motors.example/a",
+      "title": "Estate, blue",
+      "detail": "North Motors, Leeds",
+      "source": "Example Motors",
+      "price": 20250.0,
+      "price_text": "£20,250",
+      "badge_label": "Down £750",
+      "tone": "ok",
+      "seen_text": "Listed since 30 Dec or earlier",
+      "history_text": "£21,000 on 30 Dec, £20,750 on 31 Dec, £20,250 on 1 Jan"
+    },
+    {
+      "url": "https://motors.example/c",
+      "title": "Saloon, grey",
+      "detail": "West Motors, Bath",
+      "source": "Example Motors",
+      "price": 22500.0,
+      "price_text": "£22,500",
+      "badge_label": "Up £500",
+      "tone": "warn",
+      "seen_text": "Listed since 30 Dec or earlier",
+      "history_text": "£22,000 on 30 Dec, £22,500 on 1 Jan"
+    }
+  ],
+  "gone_title": "No longer listed",
+  "gone": [
+    {
+      "url": "https://motors.example/b",
+      "title": "Estate, red",
+      "detail": "South Motors, Hove",
+      "source": "Example Motors",
+      "price": 20000.0,
+      "price_text": "£20,000",
+      "badge_label": null,
+      "tone": "plain",
+      "seen_text": "Listed 30 Dec to 31 Dec",
+      "history_text": null
+    }
+  ],
+  "empty_title": "No prices yet",
+  "empty_text": "Prices appear here once a read of them is stored.",
+  "trend": {
+    "title": "Cheapest each day",
+    "sentence": "",
+    "tone": "plain",
+    "empty_text": null,
+    "points": [
+      {
+        "at": "2025-12-30",
+        "value": 20000.0,
+        "label": "30 Dec 2025 · £20,000"
+      },
+      {
+        "at": "2025-12-31",
+        "value": 20000.0,
+        "label": "31 Dec 2025 · £20,000"
+      },
+      {
+        "at": "2026-01-01",
+        "value": 20250.0,
+        "label": "1 Jan 2026 · £20,250"
+      },
+      {
+        "at": "2026-01-02",
+        "value": 19950.0,
+        "label": "2 Jan 2026 · £19,950"
+      }
+    ],
+    "line": {
+      "label": "Middle price",
+      "points": [
+        {
+          "at": "2025-12-30",
+          "value": 21000.0
+        },
+        {
+          "at": "2025-12-31",
+          "value": 20750.0
+        },
+        {
+          "at": "2026-01-01",
+          "value": 21375.0
+        },
+        {
+          "at": "2026-01-02",
+          "value": 20250.0
+        }
+      ]
+    },
+    "ticks": [
+      {
+        "value": 19500,
+        "label": "£19,500"
+      },
+      {
+        "value": 20000,
+        "label": "£20,000"
+      },
+      {
+        "value": 20500,
+        "label": "£20,500"
+      },
+      {
+        "value": 21000,
+        "label": "£21,000"
+      },
+      {
+        "value": 21500,
+        "label": "£21,500"
+      }
+    ],
+    "refs": [
+      {
+        "label": "Your order, £20,500",
+        "value": 20500.0,
+        "value_label": "£20,500"
+      }
+    ]
+  }
+}
