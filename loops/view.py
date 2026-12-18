@@ -232,6 +232,10 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
     if loop["schedule"] and key != "retired":
         due = scheduler.next_time(loop["schedule"], "UTC", at).strftime(status.FORMAT)
     needs = finish["needs_human"] if finish is not None and key != "retired" else ""
+    stamp = finish["finished"] if finish else newest["at"] if newest is not None else None
+    index_time = _when(stamp, tz)
+    if index_time and pages.day(stamp, tz) == pages.day(at, tz):
+        index_time = index_time.rsplit(", ", 1)[-1]
     allowance = found.max_age_s or status.DEFAULT_MAX_AGE_S
     return {
         "slug": loop["slug"],
@@ -241,6 +245,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
         "state": key,
         "state_label": label,
         "tone": tone,
+        "index_time": index_time,
         "last_outcome": word(finish["outcome"], OUTCOMES)[0] if finish else None,
         "last_finish_text": _when(finish["finished"], tz) if finish else None,
         "summary": (finish["summary"] if finish is not None else "") or None,

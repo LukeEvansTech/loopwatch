@@ -26,19 +26,19 @@
 
 {# Loops as a table: items are view.loop_item rows. #}
 {% macro loops_table(items) %}
-<table>
-  <thead><tr><th>Loop</th><th>State</th><th>Last summary</th><th>Last run</th><th>Schedule</th><th>Next due</th></tr></thead>
+<div class="scroll" tabindex="0" role="region" aria-label="Loops"><table>
+  <thead><tr><th>Last run</th><th>Loop</th><th>State</th><th>Last summary</th><th>Schedule</th><th>Next due</th></tr></thead>
   <tbody>
     {% for l in items %}
     <tr>
-      <td><a href="{{ fk.href(l.path) }}"><b>{{ l.name }}</b></a>{% if l.purpose %}<br><span class="muted">{{ l.purpose }}</span>{% endif %}</td>
+      <td data-label="Last run">{% if l.last_run_at %}<a href="{{ fk.href(l.last_run_path) }}">{{ fkp.when(l.last_run_at, relative=true) }}</a>{% endif %}</td>
+      <td class="key" data-label="Loop"><a href="{{ fk.href(l.path) }}"><b>{{ l.name }}</b></a>{% if l.purpose %}<br><span class="muted">{{ l.purpose }}</span>{% endif %}</td>
       <td data-label="State">{{ fkp.badge(l.state_label, l.tone) }}</td>
       <td data-label="Last summary" class="wide">{{ l.summary | linked }}</td>
-      <td data-label="Last run">{% if l.last_run_at %}<a href="{{ fk.href(l.last_run_path) }}">{{ fkp.when(l.last_run_at, relative=true) }}</a>{% endif %}</td>
       <td data-label="Schedule">{{ l.schedule_text or "" }}</td>
       <td data-label="Next due">{% if l.next_due_at %}{{ fkp.when(l.next_due_at, relative=true, future=true) }}{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endmacro %}
