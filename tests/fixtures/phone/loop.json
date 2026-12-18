@@ -13,6 +13,7 @@
     "state": "stale",
     "state_label": "Stale",
     "tone": "bad",
+    "index_time": "07:01",
     "last_outcome": "Partial",
     "last_finish_text": "Fri 2 Jan 2026, 07:01",
     "summary": "Read 5 of 6 hosts.",
