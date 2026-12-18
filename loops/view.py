@@ -232,7 +232,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
     if loop["schedule"] and key != "retired":
         due = scheduler.next_time(loop["schedule"], "UTC", at).strftime(status.FORMAT)
     needs = finish["needs_human"] if finish is not None and key != "retired" else ""
-    stamp = finish["finished"] if finish else newest["at"] if newest is not None else None
+    stamp = finish["finished"] if finish else newest["at"] if newest is not None else ""
     index_time = _when(stamp, tz)
     if index_time and pages.day(stamp, tz) == pages.day(at, tz):
         index_time = index_time.rsplit(", ", 1)[-1]
