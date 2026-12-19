@@ -57,6 +57,8 @@ def _why(e: Exception) -> str:
 
 def _value(rec: dict, name: str) -> str | int:
     raw = rec.get(name)
+    if name == "needs_human" and isinstance(raw, str):
+        return raw[:TEXT_MAX].strip()
     if name in NUMBERS:
         try:
             return max(0, int(str(raw)))

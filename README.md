@@ -98,13 +98,19 @@ for diagnostics. The loop detail includes its alert label, enabled value and rev
 Send the new boolean and last revision to `PUT /api/v1/loops/{slug}/alerts`. A stale
 write returns 409. The switch affects this loop across registered phones.
 
-Daily and less frequent loops start on. Frequent and unknown schedules start off.
+A run that asks for a person sends one **Needs you** notification to registered phones,
+even when routine alerts are off. It shows the loop name and up to 500 characters of
+`needs_human`. Tap it to open the run and read the full request. The same notification
+takes the place of the usual outcome. Summaries, reports and saved state stay out of alerts.
+
+The switch controls routine outcomes. Daily and less frequent loops start on.
+Frequent and unknown schedules start off.
 The first successful read is silent. Subsequent finishes use the run ID for a durable
 delivery receipt, so overlapping reads and restarts do not repeat an accepted alert.
-Turning a loop off cancels outstanding retries, including failures. Read crashes are
+Turning routine alerts off cancels outstanding retries for those outcomes. Read crashes are
 reported separately. Set `APNS_TOPIC`, `APNS_KEY_ID`, `APNS_TEAM_ID` and
-`APNS_PRIVATE_KEY_B64` to enable native delivery. Loops ignores `APPRISE_URLS` and
-never includes record text in alerts. The phone can read history at `/api/v1/notifications`.
+`APNS_PRIVATE_KEY_B64` to enable native delivery. Loops ignores `APPRISE_URLS`.
+The phone can read history at `/api/v1/notifications`.
 
 ## Run it
 

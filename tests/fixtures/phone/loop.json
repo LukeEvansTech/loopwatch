@@ -1,6 +1,6 @@
 {
   "alert": {
-    "label": "Alert me when this loop finishes",
+    "label": "Also alert me when no action is needed",
     "enabled": true,
     "revision": -1
   },

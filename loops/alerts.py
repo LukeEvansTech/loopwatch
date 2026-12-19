@@ -60,7 +60,7 @@ def preference(db: DB, slug: str, change: Change | None = None) -> dict[str, Any
         if not change.enabled:
             c.execute(
                 "UPDATE loop_deliveries SET state='muted' WHERE state IN ('pending','failed','sending')"
-                " AND run_id IN (SELECT id FROM loop_runs WHERE loop = ?)",
+                " AND run_id IN (SELECT id FROM loop_runs WHERE loop = ? AND needs_human = '')",
                 (slug,),
             )
         return _choice(c, slug)
@@ -90,7 +90,9 @@ def _claim(db: DB, row: sqlite3.Row) -> bool:
         if not catalogue.SLUG.fullmatch(slug) or not RUN_ID.fullmatch(row["run"]):
             state = "invalid"
         else:
-            state = "sending" if _choice(c, slug)["enabled"] else "muted"
+            # The switch controls routine finishes. A request takes the same receipt.
+            send = row["needs_human"] or _choice(c, slug)["enabled"]
+            state = "sending" if send else "muted"
         claimed = c.execute(
             "UPDATE loop_deliveries SET state=? WHERE run_id=? AND state IN ('pending','failed')",
             (state, row["id"]),
@@ -108,12 +110,13 @@ def dispatch(db: DB, s: Settings, began: float) -> None:
         slug, run = row["loop"], row["run"]
         if not _claim(db, row):
             continue
+        title, body = view.alert_message(slug, row["outcome"], row["needs_human"])
         state = delivery.deliver(
             db,
             s.common,
             f"loop:{slug}:{run}",
-            slug,
-            view.alert_outcome(row["outcome"]),
+            title,
+            body,
             s.common.link(f"/runs/{row['id']}"),
             view.OPEN_RUN,
             open=f"runs/{slug}/{run}",

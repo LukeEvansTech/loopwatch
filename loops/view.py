@@ -53,11 +53,20 @@ OPEN_RUN = "Open the run"
 
 
 def alert_choice(enabled: bool, revision: int) -> dict[str, Any]:
-    return {"label": "Alert me when this loop finishes", "enabled": enabled, "revision": revision}
+    return {
+        "label": "Also alert me when no action is needed",
+        "enabled": enabled,
+        "revision": revision,
+    }
 
 
-def alert_outcome(key: str) -> str:
-    return OUTCOMES.get(key, ("Finished", "plain"))[0]
+def alert_message(slug: str, outcome: str, needs_human: str) -> tuple[str, str]:
+    if needs_human:
+        preview = " ".join(needs_human.split())
+        if len(preview) > 500:
+            preview = preview[:499].rstrip() + "…"
+        return f"{slug} needs you", preview
+    return slug, OUTCOMES.get(outcome, ("Finished", "plain"))[0]
 
 
 OPEN_PROMPT = "Prompt on GitHub"

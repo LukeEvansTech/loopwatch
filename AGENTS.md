@@ -4,7 +4,7 @@ Loops: a read-only dashboard for scheduled agent runs. `README.md` covers what i
 to run it; this file holds what the code does not say.
 
 Where it differs from the family's specification (fieldkit `APP.md`, "An app that does less, or
-more"): it sends native outcomes only and has no mail or Pushover; its ledger
+more"): it sends outcomes and Needs you requests by native push only. Its ledger
 is of Reads, shown at `/reads` by the shared runs page with `noun="read"`; `/runs` and its own
 `/api/v1/runs`, registered ahead of `api.mount`, are the loops' runs; and the repository keeps
 the older name `loopwatch`. One thing the specification does not cover: there is no `seen`

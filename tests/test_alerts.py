@@ -32,8 +32,7 @@ def test_defaults_and_guarded_overrides(made):
     assert alerts.preference(db, "link-audit")["enabled"]
 
 
-def test_replay_and_retry_after_restart(made, monkeypatch):
-    client, db, s = made
+def _fake_phone(s, monkeypatch, statuses):
     s = replace(
         s,
         repo="",
@@ -43,7 +42,7 @@ def test_replay_and_retry_after_restart(made, monkeypatch):
     )
     records = []
     calls = []
-    answers = iter([503, 200, 503])
+    answers = iter(statuses)
 
     def send(_db, _common, title, body, **kw):
         calls.append((title, body, kw["open"]))
@@ -51,6 +50,12 @@ def test_replay_and_retry_after_restart(made, monkeypatch):
 
     monkeypatch.setattr(push, "send", send)
     monkeypatch.setattr(sweep.logs, "records", lambda *_: records)
+    return s, records, calls
+
+
+def test_replay_and_retry_after_restart(made, monkeypatch):
+    client, db, s = made
+    s, records, calls = _fake_phone(s, monkeypatch, [503, 200, 503])
     sweep.run(db, s)
     assert not calls
     for slug in ["disk-health", "cert-watch"]:
@@ -80,6 +85,43 @@ def test_replay_and_retry_after_restart(made, monkeypatch):
     alerts.preference(db, "cert-watch", alerts.Change(enabled=True, revision=1))
     sweep.run(db, s)
     assert len(calls) == 3
+
+
+def test_needs_you_replaces_the_outcome_and_survives_muting(made, monkeypatch):
+    client, db, s = made
+    s, records, calls = _fake_phone(s, monkeypatch, [503, 200, 200])
+    sweep.run(db, s)  # the baseline includes a request
+    assert not calls
+    request = "Choose a date.\n" + "More detail. " * 50
+    for slug, run, needs in [
+        ("cert-watch", "21-1", "Check the renewal."),
+        ("disk-health", "21-2", request),
+        ("disk-health", "21-3", "  \n\t"),
+    ]:
+        records.append(
+            data.finish(
+                slug,
+                run,
+                "2030-03-02T04:05:06Z",
+                "changed",
+                "private summary",
+                86400,
+                1,
+                needs_human=needs,
+                state="private state",
+            )
+        )
+    sweep.run(db, s)
+    assert len(calls) == 2
+    alerts.preference(db, "cert-watch", alerts.Change(enabled=False, revision=-1))
+    db = open_db(db.path)
+    sweep.run(db, s)
+    sweep.run(db, s)
+    renewal = ("cert-watch needs you", "Check the renewal.", "runs/cert-watch/21-1")
+    preview = " ".join(request.split())[:499].rstrip() + "…"
+    assert calls == [renewal, ("disk-health needs you", preview, "runs/disk-health/21-2"), renewal]
+    run = client.get("/api/v1/loops/disk-health/runs/21-2").json()
+    assert run["needs_human"] == request.strip()
 
 
 def test_crash_is_reported_without_channel_urls(settings, monkeypatch):
