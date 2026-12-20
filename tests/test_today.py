@@ -1,0 +1,133 @@
+"""Today keeps current issues separate from the day's most recent news."""
+
+import datetime as dt
+
+from loops import status, sweep, view
+from loops.db import open_db
+
+from . import data
+
+
+def test_current_requests_and_problems_win_over_updates(made):
+    client, db, _ = made
+    answer = client.get("/api/v1/today").json()
+    assert [(i["slug"], i["badge_label"]) for i in answer["attention"]] == [
+        ("mail-poll", "Failed"),
+        ("cert-watch", "Partial"),
+        ("disk-health", "Needs you"),
+    ]
+    assert not answer["updates"]
+    item = answer["attention"][-1]
+    assert item["run_id"] == 2 and item["summary"].startswith("Free space on sdd")
+    # A later success clears the failure. The earlier change is still worth reading.
+    sweep.store(db, [data.finish("mail-poll", "retry", data.NOW, "nothing", "Quiet", 2400, 30)])
+    answer = client.get("/api/v1/today").json()
+    assert [i["run_id"] for i in answer["updates"]] == [3]
+    assert [i["slug"] for i in answer["attention"]] == ["cert-watch", "disk-health"]
+
+
+def test_latest_news_only_even_after_quiet_checks(settings):
+    db = open_db(settings().common.db_path)
+    now = status.moment(data.NOW)
+    sweep.store(
+        db,
+        [
+            data.finish("daily", "1", "2026-01-02T07:00:00Z", "changed", "First", 86400, 10),
+            data.finish(
+                "daily", "2", "2026-01-02T08:00:00Z", "changed", "Two offers\n\nNew  2", 86400, 10
+            ),
+            data.finish("daily", "3", "2026-01-02T09:00:00Z", "nothing", "Quiet", 86400, 10),
+            data.finish("news", "1", "2026-01-02T10:00:00Z", "changed", "A bulletin", 86400, 10),
+            data.finish("watch", "1", data.NOW, "nothing", "Nothing new", 86400, 10),
+            {"_time": data.NOW, "loop": "watch", "event": "report", "run": "1", "report": "Checks"},
+            data.finish("old", "1", data.NOW, "changed", "News", 86400, 10),
+            {"_time": data.NOW, "loop": "old", "event": "retire"},
+        ],
+    )
+    answer = view.today(db, now, "UTC")
+    assert not answer["attention"]
+    assert [(i["slug"], i["summary"], i["time_text"]) for i in answer["updates"]] == [
+        ("news", "A bulletin", "10:00"),
+        ("daily", "Two offers", "08:00"),
+    ]
+    assert answer["updates"][1]["run_id"] == 2
+
+
+def test_local_day_uses_finish_and_keeps_unresolved_issues(settings):
+    db = open_db(settings().common.db_path)
+    now = dt.datetime(2026, 7, 1, 23, 30, tzinfo=dt.timezone.utc)
+    sweep.store(
+        db,
+        [
+            data.start("daily", "1", "2026-07-01T22:59:00Z", 86400, 90000),
+            data.finish("daily", "1", "2026-07-01T23:00:00Z", "changed", "News", 90000, 60),
+            data.finish("other", "1", "2026-07-01T22:59:59Z", "changed", "Yesterday", 90000, 10),
+            data.finish(
+                "help",
+                "1",
+                "2026-07-01T19:00:00Z",
+                "nothing",
+                "Quiet",
+                90000,
+                10,
+                needs_human="Renew",
+            ),
+        ],
+    )
+    answer = view.today(db, now, "Europe/London")
+    assert [(i["slug"], i["time_text"]) for i in answer["updates"]] == [("daily", "00:00")]
+    assert [(i["summary"], i["time_text"]) for i in answer["attention"]] == [
+        ("Renew", "Wed 1 Jul 2026, 20:00")
+    ]
+
+
+def test_stale_missed_and_overdue_runs_clear_on_recovery(settings):
+    db = open_db(settings().common.db_path)
+    now = status.moment(data.NOW)
+    old = "2026-01-01T06:00:00Z"
+    sweep.store(
+        db,
+        [
+            data.finish("late", "1", old, "nothing", "No news", 86400, 10),
+            data.start("stuck", "1", old, 900, 1800),
+            {"_time": data.NOW, "loop": "absent", "event": "missed", "due": old},
+        ],
+    )
+    answer = view.today(db, now, "UTC")
+    assert [(i["slug"], i["badge_label"], i["run_id"]) for i in answer["attention"]] == [
+        ("absent", "Missed", 3),
+        ("late", "Stale", None),
+        ("stuck", "No finish", 2),
+    ]
+    sweep.store(
+        db,
+        [
+            data.finish(name, "2", data.NOW, "nothing", "No news", 86400, 10)
+            for name in ("late", "stuck", "absent")
+        ],
+    )
+    answer = view.today(db, now, "UTC")
+    assert not answer["attention"] and not answer["updates"]
+    assert answer["empty_title"] == "All caught up"
+
+
+def test_resolving_a_request_keeps_the_news_but_not_the_request(made):
+    client, db, _ = made
+    sweep.store(
+        db,
+        [
+            data.finish("disk-health", "retry", data.NOW, "nothing", "Quiet", 43800, 15),
+            data.finish(
+                "disk-health", "future", "2026-01-02T12:10:00Z", "changed", "Later", 43800, 15
+            ),
+            data.start("mail-poll", "retry", "2026-01-02T11:59:00Z", 900, 2400),
+        ],
+    )
+    answer = client.get("/api/v1/today").json()
+    assert [(i["slug"], i["badge_label"]) for i in answer["attention"]] == [
+        ("mail-poll", "Failed"),
+        ("cert-watch", "Partial"),
+    ]
+    assert [(i["run_id"], i["summary"]) for i in answer["updates"]] == [
+        (2, "sdd is at 91%: warned once.")
+    ]

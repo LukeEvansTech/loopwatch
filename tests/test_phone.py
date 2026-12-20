@@ -13,6 +13,7 @@ from .conftest import HOST
 
 FIXTURES = Path(__file__).parent / "fixtures" / "phone"
 ROUTES = {
+    "today": "/api/v1/today",
     "needs": "/api/v1/needs",
     "loops": "/api/v1/loops",
     "loop": "/api/v1/loops/cert-watch",

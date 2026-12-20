@@ -1,0 +1,37 @@
+{
+  "title": "Today",
+  "attention_title": "Needs attention",
+  "attention": [
+    {
+      "slug": "mail-poll",
+      "run_id": 4,
+      "badge_label": "Failed",
+      "tone": "bad",
+      "summary": "Mailbox refused the sign-in.",
+      "at": "2026-01-02T11:45:40Z",
+      "time_text": "11:45"
+    },
+    {
+      "slug": "cert-watch",
+      "run_id": 7,
+      "badge_label": "Partial",
+      "tone": "warn",
+      "summary": "Read 5 of 6 hosts.",
+      "at": "2026-01-02T07:01:00Z",
+      "time_text": "07:01"
+    },
+    {
+      "slug": "disk-health",
+      "run_id": 2,
+      "badge_label": "Needs you",
+      "tone": "warn",
+      "summary": "Free space on sdd or approve a bigger disk.\nIt fills in about nine days.",
+      "at": "2026-01-02T06:04:31Z",
+      "time_text": "06:04"
+    }
+  ],
+  "updates_title": "To read",
+  "updates": [],
+  "empty_title": "All caught up",
+  "empty_text": "No new updates today and nothing needs attention."
+}

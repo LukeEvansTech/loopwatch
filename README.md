@@ -92,7 +92,11 @@ whose browser calls itself a Mac. For a loop's own page: `to=/loops/{slug}` and 
 
 ## For a phone app
 
-Read-only JSON under `/api/v1`: `needs`, `loops`, `loops/{slug}`, `loops/{slug}/prices`, `runs` (with the page's
+Today lists outstanding requests and current problems first, including ones from previous days.
+Each other active loop gets one row for its latest change finished today in `LOOPS_TZ`.
+A later quiet check leaves that update in place. A Report by itself does not count as news.
+
+Read-only JSON under `/api/v1`: `today`, `needs`, `loops`, `loops/{slug}`, `loops/{slug}/prices`, `runs` (with the page's
 `loop` and `outcome` filters), `runs/{id}`, `loops/{slug}/runs/{run}` (a run by the ID its loop
 knows), `reads` and `status`. Every label, tone and time wording is sent ready to show; a report
 is sent as `report_blocks`. Examples are in

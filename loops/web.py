@@ -269,6 +269,10 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     """The JSON a phone app reads: the same functions as the pages, so the same words. A loop's runs are ``/api/v1/runs``; the app's own reads are ``/api/v1/reads``."""
     tz = s.common.timezone
 
+    @app.get("/api/v1/today")
+    def today_json() -> dict:
+        return view.today(db, view.now(), tz)
+
     @app.get("/api/v1/needs")
     def needs_json() -> dict:
         return view.needs(db, view.now(), tz, s.repo)
