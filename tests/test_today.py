@@ -109,3 +109,25 @@ def test_stale_missed_and_overdue_runs_clear_on_recovery(settings):
     answer = view.today(db, now, "UTC")
     assert not answer["attention"] and not answer["updates"]
     assert answer["empty_title"] == "All caught up"
+
+
+def test_resolving_a_request_keeps_the_news_but_not_the_request(made):
+    client, db, _ = made
+    sweep.store(
+        db,
+        [
+            data.finish("disk-health", "retry", data.NOW, "nothing", "Quiet", 43800, 15),
+            data.finish(
+                "disk-health", "future", "2026-01-02T12:10:00Z", "changed", "Later", 43800, 15
+            ),
+            data.start("mail-poll", "retry", "2026-01-02T11:59:00Z", 900, 2400),
+        ],
+    )
+    answer = client.get("/api/v1/today").json()
+    assert [(i["slug"], i["badge_label"]) for i in answer["attention"]] == [
+        ("mail-poll", "Failed"),
+        ("cert-watch", "Partial"),
+    ]
+    assert [(i["run_id"], i["summary"]) for i in answer["updates"]] == [
+        (2, "sdd is at 91%: warned once.")
+    ]

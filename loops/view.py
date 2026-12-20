@@ -375,7 +375,12 @@ def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, sta
     )
     if missed:
         return missed, OUTCOMES["missed"], MISSED
-    if newest and newest["started"] and outcome(newest, at) == "unfinished":
+    if (
+        newest
+        and newest["started"]
+        and not newest["finished"]
+        and outcome(newest, at) == "unfinished"
+    ):
         return newest, OUTCOMES["unfinished"], "This run did not finish in time."
     if finish and finish["outcome"] in ("failed", "partial"):
         return finish, OUTCOMES[finish["outcome"]], _update(finish["summary"])[0]
@@ -398,10 +403,10 @@ def today(db: DB, at: dt.datetime, tz: str) -> dict[str, Any]:
             row, (label, tone), summary = issue
             target = attention
         else:
-            # A later quiet check must not bury a digest. Skip superseded requests.
+            # A later quiet check can resolve a request without erasing the news.
             row = db.one(
                 "SELECT id, finished, summary FROM loop_runs WHERE loop = ?"
-                " AND outcome = 'changed' AND needs_human = '' AND finished <= ?"
+                " AND outcome = 'changed' AND finished <= ?"
                 " ORDER BY finished DESC, id DESC LIMIT 1",
                 loop["slug"],
                 at.strftime(status.FORMAT),
