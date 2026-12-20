@@ -113,8 +113,9 @@ even when routine alerts are off. It shows the loop name and up to 500 character
 `needs_human`. Tap it to open the run and read the full request. The same notification
 takes the place of the usual outcome. Summaries, reports and saved state stay out of alerts.
 
-The switch controls routine outcomes. Daily and less frequent loops start on.
-Frequent and unknown schedules start off.
+The switch controls alerts for changes, partial runs and failures. A **Nothing to do**
+run stays in history and sends an alert only if it asks for a person.
+Daily and less frequent loops start on. Frequent and unknown schedules start off.
 The first successful read is silent. Subsequent finishes use the run ID for a durable
 delivery receipt, so overlapping reads and restarts do not repeat an accepted alert.
 Turning routine alerts off cancels outstanding retries for those outcomes. Read crashes are

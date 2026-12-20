@@ -1,6 +1,6 @@
 {
   "alert": {
-    "label": "Also alert me when no action is needed",
+    "label": "Also alert me to changes and problems",
     "enabled": true,
     "revision": -1
   },

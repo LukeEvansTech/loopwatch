@@ -77,14 +77,39 @@ def test_replay_and_retry_after_restart(made, monkeypatch):
     page = client.get("/loops/cert-watch/runs/91-3?fk_open=runs%2Fcert-watch%2F91-3")
     assert "loops://open" in page.text
     records.append(
-        data.finish("cert-watch", "91-4", "2030-03-03T04:05:06Z", "nothing", "private", 86400, 1)
+        data.finish("cert-watch", "91-4", "2030-03-03T04:05:06Z", "changed", "private", 86400, 1)
     )
     sweep.run(db, s)
-    assert calls[-1] == ("cert-watch", "Nothing to do", "runs/cert-watch/91-4")
+    assert calls[-1] == ("cert-watch", "Changed", "runs/cert-watch/91-4")
     alerts.preference(db, "cert-watch", alerts.Change(enabled=False, revision=-1))
     alerts.preference(db, "cert-watch", alerts.Change(enabled=True, revision=1))
     sweep.run(db, s)
     assert len(calls) == 3
+
+
+def test_nothing_stays_in_history_and_only_alerts_for_a_request(made, monkeypatch):
+    client, db, s = made
+    s, records, calls = _fake_phone(s, monkeypatch, [200, 200])
+    sweep.run(db, s)
+    assert alerts.preference(db, "cert-watch")["enabled"]
+    for run, needs in [("31-1", "  "), ("31-2", "Choose a date.")]:
+        records.append(
+            data.finish(
+                "cert-watch",
+                run,
+                "2030-03-02T04:05:06Z",
+                "nothing",
+                "No change.",
+                86400,
+                1,
+                needs_human=needs,
+            )
+        )
+    sweep.run(db, s)
+    sweep.run(open_db(db.path), s)
+    assert calls == [("cert-watch needs you", "Choose a date.", "runs/cert-watch/31-2")]
+    run_detail = client.get("/api/v1/loops/cert-watch/runs/31-1").json()
+    assert run_detail["outcome_label"] == "Nothing to do"
 
 
 def test_needs_you_replaces_the_outcome_and_survives_muting(made, monkeypatch):
