@@ -99,7 +99,9 @@ A later quiet check leaves that update in place. A Report by itself does not cou
 Read-only JSON under `/api/v1`: `today`, `needs`, `loops`, `loops/{slug}`, `loops/{slug}/prices`, `runs` (with the page's
 `loop` and `outcome` filters), `runs/{id}`, `loops/{slug}/runs/{run}` (a run by the ID its loop
 knows), `reads` and `status`. Every label, tone and time wording is sent ready to show; a report
-is sent as `report_blocks`. Examples are in
+is sent as `report_blocks`. When a Needs you request contains a link, loop and run details
+include `needs_html` alongside `needs_human`. FieldKit escapes the text and links only visible
+HTTPS addresses, just as on the page. Examples are in
 `tests/fixtures/phone/`. A phone registers and removes its device token with `PUT` and
 `DELETE /api/v1/devices/{token}`. Any phone request also keeps the version of the app that called,
 for diagnostics. The loop detail includes its alert label, enabled value and revision.
