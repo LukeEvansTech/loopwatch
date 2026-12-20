@@ -255,7 +255,7 @@ def facts(db: DB, loop: Any) -> tuple[status.Facts, Any, Any]:
         slug,
     )
     finish = db.one(
-        "SELECT * FROM loop_runs WHERE loop = ? AND finished != '' ORDER BY finished DESC LIMIT 1",
+        "SELECT * FROM loop_runs WHERE loop = ? AND finished != '' ORDER BY finished DESC, id DESC LIMIT 1",
         slug,
     )
     newest = db.one(
@@ -284,6 +284,13 @@ def schedule_text(cron: str, every_s: int) -> str | None:
     return f"every {pages.duration(every_s)}" if every_s else None
 
 
+def _index_time(stamp: str, at: dt.datetime, tz: str) -> str | None:
+    text = _when(stamp, tz)
+    if text and pages.day(stamp, tz) == pages.day(at, tz):
+        return text.rsplit(", ", 1)[-1]
+    return text
+
+
 def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
     """One loop as a row of the Loops page, and the head of its own page."""
     found, finish, newest = facts(db, loop)
@@ -294,9 +301,6 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
         due = scheduler.next_time(loop["schedule"], "UTC", at).strftime(status.FORMAT)
     needs = finish["needs_human"] if finish is not None and key != "retired" else ""
     stamp = finish["finished"] if finish else newest["at"] if newest is not None else ""
-    index_time = _when(stamp, tz)
-    if index_time and pages.day(stamp, tz) == pages.day(at, tz):
-        index_time = index_time.rsplit(", ", 1)[-1]
     allowance = found.max_age_s or status.DEFAULT_MAX_AGE_S
     return {
         "slug": loop["slug"],
@@ -306,7 +310,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
         "state": key,
         "state_label": label,
         "tone": tone,
-        "index_time": index_time,
+        "index_time": _index_time(stamp, at, tz),
         "last_outcome": word(finish["outcome"], OUTCOMES)[0] if finish else None,
         "last_finish_text": _when(finish["finished"], tz) if finish else None,
         "summary": (finish["summary"] if finish is not None else "") or None,
@@ -356,6 +360,77 @@ def needs(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
         "items": items,
         "empty_title": NEEDS_EMPTY[0],
         "empty_text": NEEDS_EMPTY[1],
+    }
+
+
+def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, state: str):
+    """Keep an outstanding request visible even while the next run is in progress."""
+    if finish and finish["needs_human"]:
+        return finish, (NEEDS_TITLE, "warn"), finish["needs_human"]
+    missed = db.one(
+        "SELECT id, at, finished FROM loop_runs WHERE loop = ? AND missed = 1 AND at > ?"
+        " ORDER BY at DESC, id DESC LIMIT 1",
+        loop["slug"],
+        newest["at"] if newest else "",
+    )
+    if missed:
+        return missed, OUTCOMES["missed"], MISSED
+    if newest and newest["started"] and outcome(newest, at) == "unfinished":
+        return newest, OUTCOMES["unfinished"], "This run did not finish in time."
+    if finish and finish["outcome"] in ("failed", "partial"):
+        return finish, OUTCOMES[finish["outcome"]], _update(finish["summary"])[0]
+    if state == "stale":
+        return None, STATES[state], "No successful run within the expected time."
+    return None
+
+
+def today(db: DB, at: dt.datetime, tz: str) -> dict[str, Any]:
+    """One row per live loop. Current problems take precedence over today's news."""
+    attention: list[dict[str, Any]] = []
+    updates: list[dict[str, Any]] = []
+    for loop in db.all("SELECT * FROM loops ORDER BY slug"):
+        found, finish, newest = facts(db, loop)
+        state = status.state(found, at)
+        if state == "retired":
+            continue
+        issue = _attention(db, loop, at, finish, newest, state)
+        if issue:
+            row, (label, tone), summary = issue
+            target = attention
+        else:
+            # A later quiet check must not bury a digest. Skip superseded requests.
+            row = db.one(
+                "SELECT id, finished, summary FROM loop_runs WHERE loop = ?"
+                " AND outcome = 'changed' AND needs_human = '' AND finished <= ?"
+                " ORDER BY finished DESC, id DESC LIMIT 1",
+                loop["slug"],
+                at.strftime(status.FORMAT),
+            )
+            if not row or pages.day(row["finished"], tz) != pages.day(at, tz):
+                continue
+            label, tone = OUTCOMES["changed"]
+            summary = _update(row["summary"])[0]
+            target = updates
+        stamp = (row["finished"] or row["at"]) if row else found.last_ok or found.first_seen
+        target.append(
+            {
+                "slug": loop["slug"],
+                "run_id": row["id"] if row else None,
+                "badge_label": label,
+                "tone": tone,
+                "summary": summary or None,
+                "at": stamp,
+                "time_text": _index_time(stamp, at, tz),
+            }
+        )
+    return {
+        "title": "Today",
+        "attention_title": "Needs attention",
+        "attention": sorted(attention, key=lambda i: i["at"], reverse=True),
+        "updates_title": "To read",
+        "updates": sorted(updates, key=lambda i: i["at"], reverse=True),
+        "empty_title": "All caught up",
+        "empty_text": "No new updates today and nothing needs attention.",
     }
 
 
