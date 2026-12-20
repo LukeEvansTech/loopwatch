@@ -205,3 +205,49 @@ def test_ambiguous_updates_stay_intact(made, summary):
     assert client.get("/api/v1/runs/2").json() == {**before, "summary": summary}
     assert client.get(ROUTES["runs"]).json()["items"][0]["summary"] == summary
     assert client.get("/api/v1/loops/disk-health").json()["loop"]["summary"] == summary
+
+
+def test_needs_links_match_the_page_on_both_details_and_mailed_runs(made):
+    client, db, _ = made
+    address = "https://shop.example/item/123?a=1&b=2"
+    request = f"Check <stock> & price.\r\n{address}.\nOr https://shop.example/item/456"
+    db.run("UPDATE loop_runs SET needs_human = ? WHERE id = 2", request)
+    run = client.get("/api/v1/runs/2").json()
+    loop = client.get("/api/v1/loops/disk-health").json()
+    mailed = client.get("/api/v1/loops/disk-health/runs/1767333600-12").json()
+    assert run["needs_human"] == loop["loop"]["needs_human"] == request
+    linked = run["needs_html"]
+    assert linked == loop["loop"]["needs_html"] == mailed["needs_html"]
+    assert linked.startswith("Check &lt;stock&gt; &amp; price.<br>")
+    assert linked.replace("<br>", "\n") in client.get("/runs/2").text.replace("\r\n", "\n")
+    assert linked.count("<a ") == 2
+    escaped = "https://shop.example/item/123?a=1&amp;b=2"
+    assert f'href="{escaped}"' in linked and f">{escaped}</a>.<br>Or " in linked
+    assert linked.endswith(">https://shop.example/item/456</a>")
+    assert "needs_html" not in loop["runs"]["items"][0]
+
+
+def test_request_markup_cannot_supply_a_link_label(made):
+    client, db, _ = made
+    request = '<a href="https://other.example">Buy</a> [Pay](https://shop.example)'
+    db.run("UPDATE loop_runs SET needs_human = ? WHERE id = 2", request)
+    linked = client.get("/api/v1/runs/2").json()["needs_html"]
+    assert linked.startswith("&lt;a href=") and "&lt;/a&gt; [Pay](" in linked
+    assert ">Buy</a>" not in linked and ">Pay</a>" not in linked
+    assert ">https://shop.example</a>" in linked
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        '<a href="javascript:alert(1)">Buy</a> http://shop.example',
+        "https://shop.example@other.example/item",
+        "Hidden \u202e https://shop.example/item",
+        "No action needed.",
+    ],
+)
+def test_unlinked_requests_stay_plain(made, request_text):
+    client, db, _ = made
+    db.run("UPDATE loop_runs SET needs_human = ? WHERE id = 2", request_text)
+    run = client.get("/api/v1/runs/2").json()
+    assert run["needs_human"] == request_text and "needs_html" not in run

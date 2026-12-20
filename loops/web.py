@@ -284,6 +284,11 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     def detail(item: dict) -> dict:
         """The phone draws the update and the app's facts in the same table."""
         item["lines"] = item.pop("progress") + item["lines"]
+        # Only FieldKit marks addresses. Keep the original for older phones and plain requests.
+        if item["needs_human"]:
+            linked = str(markdown.linked(item["needs_human"]))
+            if "<a " in linked:
+                item["needs_html"] = "<br>".join(linked.splitlines())
         return item
 
     def run_page(request: Request, slug: str, kind: str) -> dict:
