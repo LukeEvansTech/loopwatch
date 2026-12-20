@@ -55,7 +55,7 @@ OPEN_RUN = "Open the run"
 
 def alert_choice(enabled: bool, revision: int) -> dict[str, Any]:
     return {
-        "label": "Also alert me when no action is needed",
+        "label": "Also alert me to changes and problems",
         "enabled": enabled,
         "revision": revision,
     }

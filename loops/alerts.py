@@ -90,8 +90,10 @@ def _claim(db: DB, row: sqlite3.Row) -> bool:
         if not catalogue.SLUG.fullmatch(slug) or not RUN_ID.fullmatch(row["run"]):
             state = "invalid"
         else:
-            # The switch controls routine finishes. A request takes the same receipt.
-            send = row["needs_human"] or _choice(c, slug)["enabled"]
+            # A request always gets through, even on an otherwise quiet run.
+            send = row["needs_human"] or (
+                row["outcome"] != "nothing" and _choice(c, slug)["enabled"]
+            )
             state = "sending" if send else "muted"
         claimed = c.execute(
             "UPDATE loop_deliveries SET state=? WHERE run_id=? AND state IN ('pending','failed')",
