@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import unicodedata
 from typing import Any
 
 from fieldkit import api, markdown, pages, scheduler
@@ -163,8 +164,29 @@ def _names(text: str) -> str | None:
     return ", ".join(n.strip() for n in text.split(",") if n.strip()) or None
 
 
+# A loop cannot supply the app's own facts. Use the same names on both detail pages and
+# their previews, even when a particular run has no value for one of them.
+APP_FACTS = {
+    "started",
+    "due",
+    "finished",
+    "took",
+    "sources covered",
+    "sources blocked",
+    "sources not accounted for",
+    "note",
+    "model",
+    "purpose",
+    "schedule",
+    "next due",
+    "last run",
+    "last success",
+    "allowed between successes",
+}
+
+
 def _update(text: str | None) -> tuple[str | None, list[dict[str, str]]]:
-    """A headline, a blank line, then label and value separated by two spaces.
+    """A headline, an empty line, then label and value separated by two spaces.
     Keep the whole original if any part is prose or cannot be drawn as a row."""
     lines = text.splitlines() if text else []
     if len(lines) < 3 or not lines[0].strip() or lines[1].strip():
@@ -174,10 +196,11 @@ def _update(text: str | None) -> tuple[str | None, list[dict[str, str]]]:
     for line in lines[2:]:
         label, _, value = line.partition("  ")
         label, value = label.strip(), value.strip()
-        # Phone rows are identified by the pair. Repeated labels are fine.
-        if not label or not value or (label, value) in seen:
+        # Swift identifies rows by the pair and considers equivalent Unicode spellings equal.
+        key = (unicodedata.normalize("NFC", label), unicodedata.normalize("NFC", value))
+        if not label or not value or label.casefold() in APP_FACTS or key in seen:
             return text, []
-        seen.add((label, value))
+        seen.add(key)
         rows.append({"label": label, "value": value})
     return lines[0], rows
 
@@ -185,9 +208,6 @@ def _update(text: str | None) -> tuple[str | None, list[dict[str, str]]]:
 def _detail(item: dict[str, Any], facts: list[tuple[str, Any]]) -> dict[str, Any]:
     """Keep the loop's rows separate from the app's own facts for link handling on the web."""
     headline, progress = _update(item["summary"])
-    reserved = {label.casefold() for label, _ in facts}
-    if any(row["label"].casefold() in reserved for row in progress):
-        headline, progress = item["summary"], []
     return {
         **item,
         "summary": headline,

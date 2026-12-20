@@ -89,6 +89,7 @@ def test_every_time_has_its_words_beside_it(client):
 def test_runs_take_the_pages_filters_and_page_number(client):
     got = client.get("/api/v1/runs?outcome=missed").json()
     assert (got["total"], got["items"][0]["outcome_label"]) == (1, "Missed")
+    assert got["items"][0]["summary"] == "No run started at the time one was due."
     assert got["count_text"] == "1 run" and got["filters"]["outcome"]["current"] == "missed"
     assert client.get("/api/v1/runs?page=9").json()["items"] == []
     none = client.get("/api/v1/runs?loop=none-such").json()
@@ -191,7 +192,9 @@ def test_only_summary_rows_link_bare_addresses(made):
         "Headline\n\nDisk  ",
         "Headline\n\n  Missing label",
         "Headline\n\nDisk  sda\nDisk  sda",
+        "Headline\n\nSite  Café\nSite  Cafe\u0301",
         "Headline\n\nstarted  yesterday",
+        "Headline\n\nNext due  tomorrow",
     ],
 )
 def test_ambiguous_updates_stay_intact(made, summary):
@@ -199,3 +202,5 @@ def test_ambiguous_updates_stay_intact(made, summary):
     before = client.get("/api/v1/runs/2").json()
     db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", summary)
     assert client.get("/api/v1/runs/2").json() == {**before, "summary": summary}
+    assert client.get(ROUTES["runs"]).json()["items"][0]["summary"] == summary
+    assert client.get("/api/v1/loops/disk-health").json()["loop"]["summary"] == summary
