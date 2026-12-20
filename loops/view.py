@@ -163,6 +163,39 @@ def _names(text: str) -> str | None:
     return ", ".join(n.strip() for n in text.split(",") if n.strip()) or None
 
 
+def _update(text: str | None) -> tuple[str | None, list[dict[str, str]]]:
+    """A headline, a blank line, then label and value separated by two spaces.
+    Keep the whole original if any part is prose or cannot be drawn as a row."""
+    lines = text.splitlines() if text else []
+    if len(lines) < 3 or not lines[0].strip() or lines[1].strip():
+        return text, []
+    rows = []
+    seen = set()
+    for line in lines[2:]:
+        label, _, value = line.partition("  ")
+        label, value = label.strip(), value.strip()
+        # Phone rows are identified by the pair. Repeated labels are fine.
+        if not label or not value or (label, value) in seen:
+            return text, []
+        seen.add((label, value))
+        rows.append({"label": label, "value": value})
+    return lines[0], rows
+
+
+def _detail(item: dict[str, Any], facts: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Keep the loop's rows separate from the app's own facts for link handling on the web."""
+    headline, progress = _update(item["summary"])
+    reserved = {label.casefold() for label, _ in facts}
+    if any(row["label"].casefold() in reserved for row in progress):
+        headline, progress = item["summary"], []
+    return {
+        **item,
+        "summary": headline,
+        "progress": progress,
+        "lines": [{"label": k, "value": v} for k, v in facts if v],
+    }
+
+
 def run_detail(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
     """One run in full: the list row plus its facts, saved state and Report as blocks."""
     item = run_item(row, at, tz)
@@ -177,9 +210,8 @@ def run_detail(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
         ("Model", row["model"] or None),
     ]
     return {
-        **item,
+        **_detail(item, facts),
         "finished_at": _iso(row["finished"]),
-        "lines": [{"label": k, "value": v} for k, v in facts if v],
         "needs_title": NEEDS_TITLE,
         "state_title": STATE_TITLE,
         "state_rows": state_rows(row["state"]),
@@ -307,8 +339,8 @@ def needs(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
     }
 
 
-def loop_facts(item: dict[str, Any]) -> list[dict[str, str]]:
-    """The label and value rows on a loop's own page."""
+def loop_detail(item: dict[str, Any]) -> dict[str, Any]:
+    """The last update and the label and value rows on a loop's own page."""
     rows = [
         ("Purpose", item["purpose"]),
         ("Schedule", item["schedule_text"]),
@@ -317,7 +349,7 @@ def loop_facts(item: dict[str, Any]) -> list[dict[str, str]]:
         ("Last success", item["last_success_text"]),
         ("Allowed between successes", item["allowance_text"]),
     ]
-    return [{"label": k, "value": v} for k, v in rows if v]
+    return _detail(item, rows)
 
 
 def run_filter(loop: str, kind: str) -> tuple[str, tuple]:
@@ -348,8 +380,11 @@ def run_list(  # pylint: disable=too-many-arguments
         PER_PAGE,
         (page - 1) * PER_PAGE,
     )
+    items = [run_item(r, at, tz) for r in rows]
+    for item in items:
+        item["summary"], _ = _update(item["summary"])
     return {
-        "items": [run_item(r, at, tz) for r in rows],
+        "items": items,
         "total": total,
         "page": page,
         "count_text": pages.count(total, "run", sep=True),

@@ -2,7 +2,7 @@
 
 Loops: a read-only dashboard for loops, which are recurring scheduled agent runs. Each run
 writes a few JSON records to a log store (VictoriaLogs): a start, a finish with its outcome and
-a one-line summary, and sometimes a longer report. This app reads those records into its own
+a summary, and sometimes a longer report. This app reads those records into its own
 SQLite database, keeps them for good (the log store keeps 28 days) and shows them.
 
 It decides nothing and changes nothing outside its own database. The one button, **Read now**,
@@ -24,6 +24,10 @@ and `/metrics` behind one.
   item listed now with its link, price and price history, and the items that have gone.
 - **Runs**: every run of every loop, filtered by loop and outcome.
 - **Reads**: this app's own reads of the log store.
+
+A summary can start with a headline, an empty line and one fact per line, with two spaces
+between the label and value. The runs list shows the headline. The loop and run details put
+those rows first in the facts table. Other summaries stay as written.
 
 A loop is **stale** when its last successful run (or, with none, its first record) is older
 than the allowance its records name; only the outcomes `changed` and `nothing` are successes.

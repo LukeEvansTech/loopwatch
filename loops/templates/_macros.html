@@ -1,5 +1,12 @@
 {% import "fieldkit_page.html" as fkp %}
 
+{% macro facts(item) %}
+  <dl class="facts">
+    {% for f in item.progress %}<dt>{{ f.label | linked }}</dt><dd>{{ f.value | linked }}</dd>{% endfor %}
+    {% for f in item.lines %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
+  </dl>
+{% endmacro %}
+
 {# Runs as a table: items are view.run_item rows. Everything a loop wrote is printed as text. #}
 {% macro runs_table(items, show_loop=true) %}
 <section class="panel">

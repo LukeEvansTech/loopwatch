@@ -140,3 +140,62 @@ def test_no_route_sends_the_prompt_or_a_token(client, made):
     )
     assert "prompt.md" in everything  # the link, and nothing of the file
     assert "Schedule:" not in everything and (not s.token or s.token not in everything)
+
+
+def test_progress_uses_the_same_rows_as_the_run_and_loop_facts(made):
+    client, db, _ = made
+    summary = "Two drives checked\r\n\r\nSpace left  15 GB\r\nDisk  sda\r\nDisk  sdb  (spare)"
+    before = client.get("/api/v1/runs/2").json()
+    db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", summary)
+    rows = [
+        {"label": "Space left", "value": "15 GB"},
+        {"label": "Disk", "value": "sda"},
+        {"label": "Disk", "value": "sdb  (spare)"},
+    ]
+    headline = "Two drives checked"
+    expected = {**before, "summary": headline, "lines": rows + before["lines"]}
+    assert client.get("/api/v1/runs/2").json() == expected
+    assert client.get("/api/v1/loops/disk-health/runs/1767333600-12").json() == expected
+    loop = client.get("/api/v1/loops/disk-health").json()
+    assert loop["loop"]["summary"] == headline and loop["loop"]["lines"][:3] == rows
+    assert loop["runs"]["items"][0]["summary"] == headline
+    assert client.get(ROUTES["runs"]).json()["items"][0]["summary"] == headline
+    # The loop index searches the complete summary, including the figures.
+    index = client.get("/api/v1/loops").json()["items"]
+    assert next(i for i in index if i["slug"] == "disk-health")["summary"] == summary
+    for path, first in (("/runs/2", "Started"), ("/loops/disk-health", "Purpose")):
+        page = client.get(path).text
+        assert page.index(headline) < page.index("<dt>Space left</dt><dd>15 GB</dd>")
+        assert page.index("<dt>Disk</dt><dd>sdb  (spare)</dd>") < page.index(f"<dt>{first}</dt>")
+
+
+def test_only_summary_rows_link_bare_addresses(made):
+    client, db, _ = made
+    url = "https://example.test/detail"
+    summary = f"Check <x>\n\n<b>Drive</b>  <script> {url}"
+    db.run("UPDATE loop_runs SET summary = ?, note = ? WHERE id = 2", summary, url)
+    for path in ("/runs/2", "/loops/disk-health"):
+        page = client.get(path).text
+        assert "Check &lt;x&gt;" in page
+        assert "<dt>&lt;b&gt;Drive&lt;/b&gt;</dt><dd>&lt;script&gt;" in page
+        assert page.count(f'href="{url}"') == 1
+    assert f"<dt>Note</dt><dd>{url}</dd>" in client.get("/runs/2").text
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "All clear",
+        "First line\nDisk  sda",
+        "Headline\n\nDisk  sda\nAnother paragraph",
+        "Headline\n\nDisk  ",
+        "Headline\n\n  Missing label",
+        "Headline\n\nDisk  sda\nDisk  sda",
+        "Headline\n\nstarted  yesterday",
+    ],
+)
+def test_ambiguous_updates_stay_intact(made, summary):
+    client, db, _ = made
+    before = client.get("/api/v1/runs/2").json()
+    db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", summary)
+    assert client.get("/api/v1/runs/2").json() == {**before, "summary": summary}
