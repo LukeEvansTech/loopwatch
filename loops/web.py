@@ -124,9 +124,8 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             request,
             "loop.html",
             "loops",
-            loop=item,
+            loop=view.loop_detail(item),
             prices=prices.link(db, slug),
-            facts=view.loop_facts(item),
             runs=found,
             pg=pages.pager(found["page"], view.PER_PAGE, found["total"]),
             empty=view.RUNS_EMPTY,
@@ -278,6 +277,11 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     def loops_json() -> dict:
         return view.loops(db, view.now(), tz, s.repo)
 
+    def detail(item: dict) -> dict:
+        """The phone draws the update and the app's facts in the same table."""
+        item["lines"] = item.pop("progress") + item["lines"]
+        return item
+
     def run_page(request: Request, slug: str, kind: str) -> dict:
         n = api.page_number(request)
         found = view.run_list(db, view.now(), tz, n, slug, kind)
@@ -310,7 +314,7 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
         return {
             "alert": alerts.preference(db, slug),
             "prices": prices.link(db, slug),
-            "loop": {**item, "lines": view.loop_facts(item)},
+            "loop": detail(view.loop_detail(item)),
             "runs": run_page(request, slug, ""),
             "needs_title": view.NEEDS_TITLE,
             "empty_title": view.RUNS_EMPTY[0],
@@ -340,14 +344,14 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
             row = db.one("SELECT * FROM loop_runs WHERE id = ?", int(run_id))
         if row is None:
             raise api.Problem(404, "No run by that id.")
-        return view.run_detail(row, view.now(), tz)
+        return detail(view.run_detail(row, view.now(), tz))
 
     @app.get("/api/v1/loops/{slug}/runs/{run}")
     def mailed_run_json(slug: str, run: str) -> dict:
         row = db.one("SELECT * FROM loop_runs WHERE loop = ? AND run = ?", slug, run)
         if row is None:
             raise api.Problem(404, view.RUN_WAITING[0] + ".")
-        return view.run_detail(row, view.now(), tz)
+        return detail(view.run_detail(row, view.now(), tz))
 
     @app.get("/api/v1/reads")
     def reads_json(request: Request) -> dict:

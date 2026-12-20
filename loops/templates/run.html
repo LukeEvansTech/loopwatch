@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}
+{% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}{% import "_macros.html" as m %}
 {% block title %}{{ run.loop }} run{% endblock %}
 {% block main %}
 {% set sub %}{{ run.started_label }} {{ run.started_text }}{% endset %}
@@ -8,9 +8,7 @@
 <section class="panel pad stack">
   {% if run.summary %}<p class="pre">{{ run.summary | linked }}</p>{% endif %}
   {% if run.needs_human %}<p class="notice warn pre"><b>{{ run.needs_title }}:</b> {{ run.needs_human | linked }}</p>{% endif %}
-  <dl class="facts">
-    {% for f in run.lines %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
-  </dl>
+  {{ m.facts(run) }}
 </section>
 {% if run.state_rows %}
 <section class="panel">

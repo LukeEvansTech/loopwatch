@@ -7,9 +7,8 @@
 {% if loop.prompt_url %}<a class="btn" href="{{ fk.href(loop.prompt_url) }}" rel="noreferrer">{{ loop.prompt_label }}</a>{% endif %}
 {% endcall %}
 <section class="panel pad">
-  <dl class="facts">
-    {% for f in facts %}<dt>{{ f.label }}</dt><dd>{{ f.value }}</dd>{% endfor %}
-  </dl>
+  {% if loop.progress %}<p class="pre">{{ loop.summary | linked }}</p>{% endif %}
+  {{ m.facts(loop) }}
   {% if loop.needs_human %}<p class="pre"><b>{{ needs_title }}:</b> {{ loop.needs_human | linked }}</p>{% endif %}
 </section>
 {{ fkp.page_head("Runs", runs.total, "run", sep=true) }}
