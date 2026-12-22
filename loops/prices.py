@@ -177,6 +177,7 @@ def _item(row: Any, points: list[Any], read: Any, first_read: str, day: Any) -> 
         "badge_label": badge[0] if badge else None,
         "tone": badge[1] if badge else "plain",
         "seen_text": seen,
+        "seen_at": points[0]["at"],
         "history_text": (
             ", ".join(f"{_amount(p['price'], money)} on {day(p['at'])}" for p in moves)
             if len(moves) > 1

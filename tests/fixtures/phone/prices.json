@@ -12,6 +12,7 @@
       "badge_label": "New",
       "tone": "ok",
       "seen_text": "First seen 2 Jan",
+      "seen_at": "2026-01-02T07:00:00Z",
       "history_text": null
     },
     {
@@ -24,6 +25,7 @@
       "badge_label": "Down £750",
       "tone": "ok",
       "seen_text": "First seen 30 Dec 2025 or earlier",
+      "seen_at": "2025-12-30T07:00:00Z",
       "history_text": "£21,000 on 30 Dec 2025, £20,750 on 31 Dec 2025, £20,250 on 1 Jan"
     },
     {
@@ -36,6 +38,7 @@
       "badge_label": "Up £500",
       "tone": "warn",
       "seen_text": "First seen 30 Dec 2025 or earlier",
+      "seen_at": "2025-12-30T07:00:00Z",
       "history_text": "£22,000 on 30 Dec 2025, £22,500 on 1 Jan"
     }
   ],
@@ -51,6 +54,7 @@
       "badge_label": null,
       "tone": "plain",
       "seen_text": "Seen 30 Dec 2025 to 31 Dec 2025",
+      "seen_at": "2025-12-30T07:00:00Z",
       "history_text": null
     }
   ],
