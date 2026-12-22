@@ -5,7 +5,7 @@
   <thead><tr><th>Item</th><th>Price</th><th>Listed</th></tr></thead>
   <tbody>
     {% for i in items %}
-    <tr>
+    <tr data-q="{{ [i.title, i.detail, i.source] | select | join(' ') }}">
       <td><a href="{{ fk.href(i.url) }}" target="_blank" rel="noopener noreferrer">{{ i.title }}</a><br><span class="muted">{{ [i.detail, i.source] | select | join(" · ") }}</span></td>
       <td data-label="Price"><b class="num">{{ i.price_text }}</b>{% if i.badge_label %} {{ fkp.badge(i.badge_label, i.tone) }}{% endif %}</td>
       <td data-label="Listed" class="wide"><time datetime="{{ i.seen_at }}">{{ i.seen_text }}</time>{% if i.history_text %}<br><span class="muted">{{ i.history_text }}</span>{% endif %}</td>
@@ -21,9 +21,12 @@
   {{ fkp.panel_head(prices.trend.title) }}
   <div class="pad">{{ fkp.chart(prices.chart, desc=prices.summary, empty_text=prices.trend.empty_text or "", value_head="Price") }}</div>
 </section>
-<section class="panel">{{ rows(prices["items"]) }}</section>
+{{ fkp.finder("listed gone", placeholder="Item, detail or shop") }}
+<section class="panel" id="listed" data-find-group>{{ rows(prices["items"]) }}</section>
 {% if prices.gone %}
+<div id="gone" data-find-group>
 {% call fkp.fold(prices.gone_title, prices.gone | length) %}{{ rows(prices.gone) }}{% endcall %}
+</div>
 {% endif %}
 {% else %}
 {{ fkp.empty(prices.empty_title, prices.empty_text) }}

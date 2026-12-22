@@ -108,7 +108,7 @@ def test_runs_filter_by_loop_and_outcome(made):
     client, _, _ = made
     everything = client.get("/runs")
     assert everything.text.count("<tr>") == 10  # the head and nine rows
-    assert '<form class="panel filters" method="get" action="/runs">' in everything.text
+    assert '<form class="panel filters" method="get" action="/runs" data-live=' in everything.text
     page = client.get("/runs?loop=mail-poll&outcome=failed")
     assert page.text.count("<tr>") == 2 and "Mailbox refused the sign-in." in page.text
     assert client.get("/runs?outcome=missed").text.count("<tr>") == 2

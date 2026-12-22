@@ -119,7 +119,8 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             raise pages.not_found("Loop not found", "Open Loops", "/loops")
         at = view.now()
         item = view.loop_item(db, row, at, tz, s.repo)
-        found = view.run_list(db, at, tz, pages.page_number(request), loop=slug, clamp=True)
+        q = request.query_params.get("q", "").strip()
+        found = view.run_list(db, at, tz, pages.page_number(request), loop=slug, q=q, clamp=True)
         return page(
             request,
             "loop.html",
@@ -128,7 +129,8 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             prices=prices.link(db, slug),
             runs=found,
             pg=pages.pager(found["page"], view.PER_PAGE, found["total"]),
-            empty=view.RUNS_EMPTY,
+            query={"q": q},
+            empty=view.runs_empty(q=q),
         )
 
     @app.get("/loops/{slug}/prices", response_class=HTMLResponse)
@@ -163,10 +165,11 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
     @app.get("/runs", response_class=HTMLResponse)
     def all_runs(request: Request):
-        q = request.query_params
-        slug, kind = q.get("loop", ""), q.get("outcome", "")
+        asked = request.query_params
+        slug, kind = asked.get("loop", ""), asked.get("outcome", "")
+        q = asked.get("q", "").strip()
         found = view.run_list(
-            db, view.now(), tz, pages.page_number(request), slug, kind, clamp=True
+            db, view.now(), tz, pages.page_number(request), slug, kind, q, clamp=True
         )
         return page(
             request,
@@ -184,8 +187,8 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
                 )
                 for n, f in view.filters(db, slug, kind).items()
             ],
-            query={k: v for k, v in (("loop", slug), ("outcome", kind)) if v},
-            empty=view.RUNS_UNMATCHED if slug or kind else view.RUNS_EMPTY,
+            query={k: v for k, v in (("q", q), ("loop", slug), ("outcome", kind)) if v},
+            empty=view.runs_empty(slug, kind, q),
         )
 
     @app.get("/runs/{run_id}", response_class=HTMLResponse)
@@ -291,9 +294,9 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
                 item["needs_html"] = "<br>".join(linked.splitlines())
         return item
 
-    def run_page(request: Request, slug: str, kind: str) -> dict:
+    def run_page(request: Request, slug: str, kind: str, q: str) -> dict:
         n = api.page_number(request)
-        found = view.run_list(db, view.now(), tz, n, slug, kind)
+        found = view.run_list(db, view.now(), tz, n, slug, kind, q)
         return {
             **api.paged(found["items"], n, found["total"], view.PER_PAGE),
             "count_text": found["count_text"],
@@ -320,27 +323,30 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     def loop_json(request: Request, slug: str) -> dict:
         row = known(slug)
         item = view.loop_item(db, row, view.now(), tz, s.repo)
+        q = request.query_params.get("q", "").strip()
+        empty = view.runs_empty(q=q)
         return {
             "alert": alerts.preference(db, slug),
             "prices": prices.link(db, slug),
             "loop": detail(view.loop_detail(item)),
-            "runs": run_page(request, slug, ""),
+            "runs": run_page(request, slug, "", q),
             "needs_title": view.NEEDS_TITLE,
-            "empty_title": view.RUNS_EMPTY[0],
-            "empty_text": view.RUNS_EMPTY[1],
+            "empty_title": empty[0],
+            "empty_text": empty[1],
         }
 
     # Registered before api.mount, whose own /api/v1/runs (the app's reads) would otherwise
     # answer here: the first route added wins. The reads are served at /api/v1/reads below.
     @app.get("/api/v1/runs")
     def runs_json(request: Request) -> dict:
-        q = request.query_params
-        slug, kind = q.get("loop", ""), q.get("outcome", "")
+        asked = request.query_params
+        slug, kind = asked.get("loop", ""), asked.get("outcome", "")
+        q = asked.get("q", "").strip()
         if kind and kind not in view.FILTER:
             raise api.Problem(400, "Outcome is not one of the choices.")
-        empty = view.RUNS_UNMATCHED if slug or kind else view.RUNS_EMPTY
+        empty = view.runs_empty(slug, kind, q)
         return {
-            **run_page(request, slug, kind),
+            **run_page(request, slug, kind, q),
             "filters": view.filters(db, slug, kind),
             "empty_title": empty[0],
             "empty_text": empty[1],
