@@ -2,14 +2,19 @@
 {% block title %}Loops{% endblock %}
 {% block main %}
 {{ fkp.page_head("Loops", loops["items"] | length, "loop", level=1) }}
+{% if loops["items"] or loops.retired %}
+{{ fkp.finder("loops retired", placeholder="Loop, purpose, state or summary") }}
+{% endif %}
 {% if loops["items"] %}
-<section class="panel index">{{ m.loops_table(loops["items"]) }}</section>
+<section class="panel index" id="loops" data-find-group>{{ m.loops_table(loops["items"]) }}</section>
 {% elif not loops.retired %}
 {{ fkp.empty(loops.empty_title, loops.empty_text) }}
 {% endif %}
 {% if loops.retired %}
+<div id="retired" data-find-group>
 {% call fkp.fold(loops.retired_title, loops.retired | length) %}
 <section class="panel index">{{ m.loops_table(loops.retired) }}</section>
 {% endcall %}
+</div>
 {% endif %}
 {% endblock %}

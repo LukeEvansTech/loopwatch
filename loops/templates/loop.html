@@ -11,11 +11,17 @@
   {{ m.facts(loop) }}
   {% if loop.needs_human %}<p class="pre"><b>{{ needs_title }}:</b> {{ loop.needs_human | linked }}</p>{% endif %}
 </section>
+<form class="panel filters" method="get" action="{{ loop.path }}" data-live="buttons results">
+  {{ fkp.text("q", "Search runs", query.q, type="search", grow=true, placeholder="Outcome, summary or note") }}
+  <div class="row" id="buttons">{{ fkp.buttons(loop.path if query.q else "") }}</div>
+</form>
+<div class="stack" id="results">
 {{ fkp.page_head("Runs", runs.total, "run", sep=true) }}
 {% if runs["items"] %}
 {{ m.runs_table(runs["items"], false) }}
-{{ fkp.pager(pg, loop.path, {}, "runs") }}
+{{ fkp.pager(pg, loop.path, query, "runs") }}
 {% else %}
 {{ fkp.empty(empty[0], empty[1]) }}
 {% endif %}
+</div>
 {% endblock %}

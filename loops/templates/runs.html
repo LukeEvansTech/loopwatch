@@ -1,13 +1,17 @@
 {% extends "base.html" %}{% import "fieldkit_page.html" as fkp %}{% import "_macros.html" as m %}
 {% block title %}Runs{% endblock %}
 {% block main %}
+<div id="count">
 {{ fkp.page_head("Runs", runs.total, "run", level=1, sep=true) }}
-<form class="panel filters" method="get" action="/runs">
+</div>
+<form class="panel filters" method="get" action="/runs" data-live="count buttons results">
+  {{ fkp.text("q", "Search", query.q, type="search", grow=true, placeholder="Loop, outcome, summary or note") }}
   {% for name, label, choices, current, blank in selects %}
   {{ fkp.select(name, label, choices, current, blank=blank) }}
   {% endfor %}
-  {{ fkp.buttons("/runs" if query else "") }}
+  <div class="row" id="buttons">{{ fkp.buttons("/runs" if query else "") }}</div>
 </form>
+<div class="stack" id="results">
 {% if runs["items"] %}
 {{ m.runs_table(runs["items"]) }}
 {{ fkp.pager(pg, "/runs", query, "runs") }}
@@ -16,4 +20,5 @@
 {% else %}
 {{ fkp.empty(empty[0], empty[1]) }}
 {% endif %}
+</div>
 {% endblock %}

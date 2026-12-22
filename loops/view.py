@@ -76,7 +76,6 @@ STATE_TITLE = "Saved state"
 REPORT_TITLE = "Report"
 LOOPS_EMPTY = ("No loops yet", "A loop appears here after its first record is read.")
 RUNS_EMPTY = ("No runs yet", "A run appears here once its records are read.")
-RUNS_UNMATCHED = ("No runs match", "No run meets this filter.")
 RUN_WAITING = (
     "This run is not here yet",
     "Its mail can arrive before its records are read. Press Read now, or try again in a few "
@@ -452,7 +451,26 @@ def loop_detail(item: dict[str, Any]) -> dict[str, Any]:
     return _detail(item, rows)
 
 
-def run_filter(loop: str, kind: str) -> tuple[str, tuple]:
+def runs_empty(loop: str = "", kind: str = "", q: str = "") -> tuple[str, str]:
+    """The title and sentence of a list of runs with nothing in it."""
+    if q:
+        return f"No runs match “{q}”", "Try fewer words, or another filter."
+    if loop or kind:
+        return "No runs match", "No run meets this filter."
+    return RUNS_EMPTY
+
+
+# What a run's row says of its outcome, in SQL, for the search: as outcome() and run_item() word
+# it, and running by the rule in status.running().
+SHOWN = f"""CASE WHEN missed THEN '{OUTCOMES["missed"][0]} {MISSED}'
+ WHEN finished = '' AND unixepoch(?) - unixepoch(started)
+  < coalesce(nullif(max_age_s, 0), {status.DEFAULT_MAX_AGE_S}) THEN '{OUTCOMES["running"][0]}'
+ WHEN finished = '' OR outcome = '' THEN '{OUTCOMES["unfinished"][0]}'
+ {" ".join(f"WHEN outcome = '{key}' THEN '{label}'" for key, (label, _) in OUTCOMES.items())}
+ ELSE outcome END"""
+
+
+def run_filter(at: dt.datetime, loop: str, kind: str, q: str = "") -> tuple[str, tuple]:
     """The SQL condition for the Runs filters, its values bound. An outcome that is not a
     choice matches nothing, so a page never shows everything under a filter it ignored."""
     conds, args = [], []
@@ -461,15 +479,25 @@ def run_filter(loop: str, kind: str) -> tuple[str, tuple]:
         args.append(loop)
     if kind:
         conds.append(FILTER.get(kind, "0"))
+    if q:
+        conds.append(f"found(?, loop, {SHOWN}, summary, needs_human, note)")
+        args += [q, at.strftime(status.FORMAT)]
     return " AND ".join(conds), tuple(args)
 
 
 def run_list(  # pylint: disable=too-many-arguments
-    db: DB, at: dt.datetime, tz: str, page: int, loop: str = "", kind: str = "", clamp: bool = False
+    db: DB,
+    at: dt.datetime,
+    tz: str,
+    page: int,
+    loop: str = "",
+    kind: str = "",
+    q: str = "",
+    clamp: bool = False,
 ) -> dict:
     """One page of runs, newest first: ``items``, ``total`` and ``page``. With ``clamp`` a
     page past the end is the last page (a web page); without, it is empty (the phone)."""
-    cond, args = run_filter(loop, kind)
+    cond, args = run_filter(at, loop, kind, q)
     where = f" WHERE {cond}" if cond else ""
     total = db.one(f"SELECT COUNT(*) n FROM loop_runs{where}", *args)["n"]  # nosec B608
     if clamp:

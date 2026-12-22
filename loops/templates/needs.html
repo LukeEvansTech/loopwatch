@@ -3,9 +3,10 @@
 {% block main %}
 {{ fkp.page_head(needs.title, needs.count if needs.count else none, "loop", level=1) }}
 {% if needs["items"] %}
-<section class="panel">
+{{ fkp.finder("needs", placeholder="Loop or request") }}
+<section class="panel" id="needs">
   {% for n in needs["items"] %}
-  <div class="item"><div>
+  <div class="item" data-q="{{ n.name }} {{ n.needs_human }}"><div>
     <b><a href="{{ fk.href(n.path) }}">{{ n.name }}</a></b>
     <p class="pre">{{ n.needs_human | linked }}</p>
     <small>{{ fkp.when(n.needs_at, relative=true) }}</small>
