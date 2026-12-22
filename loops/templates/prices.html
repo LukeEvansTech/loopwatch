@@ -8,7 +8,7 @@
     <tr>
       <td><a href="{{ fk.href(i.url) }}" target="_blank" rel="noopener noreferrer">{{ i.title }}</a><br><span class="muted">{{ [i.detail, i.source] | select | join(" · ") }}</span></td>
       <td data-label="Price"><b class="num">{{ i.price_text }}</b>{% if i.badge_label %} {{ fkp.badge(i.badge_label, i.tone) }}{% endif %}</td>
-      <td data-label="Listed" class="wide">{{ i.seen_text }}{% if i.history_text %}<br><span class="muted">{{ i.history_text }}</span>{% endif %}</td>
+      <td data-label="Listed" class="wide"><time datetime="{{ i.seen_at }}">{{ i.seen_text }}</time>{% if i.history_text %}<br><span class="muted">{{ i.history_text }}</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
