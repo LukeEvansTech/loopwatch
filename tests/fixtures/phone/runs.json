@@ -4,6 +4,7 @@
       "id": 2,
       "path": "/runs/2",
       "loop": "disk-health",
+      "loop_name": "Disk health",
       "loop_path": "/loops/disk-health",
       "outcome": "changed",
       "outcome_label": "Changed",
@@ -20,6 +21,7 @@
       "id": 1,
       "path": "/runs/1",
       "loop": "disk-health",
+      "loop_name": "Disk health",
       "loop_path": "/loops/disk-health",
       "outcome": "nothing",
       "outcome_label": "Nothing to do",
@@ -46,27 +48,27 @@
       "choices": [
         {
           "value": "backup-check",
-          "label": "backup-check"
+          "label": "Backup check"
         },
         {
           "value": "cert-watch",
-          "label": "cert-watch"
+          "label": "Certificate watch"
         },
         {
           "value": "disk-health",
-          "label": "disk-health"
+          "label": "Disk health"
         },
         {
           "value": "feed-digest",
-          "label": "feed-digest"
+          "label": "Feed digest"
         },
         {
           "value": "link-audit",
-          "label": "link-audit"
+          "label": "Link audit"
         },
         {
           "value": "mail-poll",
-          "label": "mail-poll"
+          "label": "Mail filing"
         }
       ]
     },

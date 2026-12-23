@@ -4,6 +4,7 @@
   "attention": [
     {
       "slug": "mail-poll",
+      "name": "Mail filing",
       "run_id": 4,
       "badge_label": "Failed",
       "tone": "bad",
@@ -13,6 +14,7 @@
     },
     {
       "slug": "cert-watch",
+      "name": "Certificate watch",
       "run_id": 7,
       "badge_label": "Partial",
       "tone": "warn",
@@ -22,6 +24,7 @@
     },
     {
       "slug": "disk-health",
+      "name": "Disk health",
       "run_id": 2,
       "badge_label": "Needs you",
       "tone": "warn",

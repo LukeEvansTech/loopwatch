@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 from fieldkit import notify, push
-from loops import alerts, sweep
+from loops import alerts, sweep, view
 from loops.db import open_db
 
 from . import data
@@ -71,7 +71,7 @@ def test_replay_and_retry_after_restart(made, monkeypatch):
     db = open_db(db.path)
     sweep.run(db, s)
     sweep.run(db, s)
-    assert calls == [("cert-watch", "Failed", "runs/cert-watch/91-3")] * 2
+    assert calls == [("Certificate watch", "Failed · private text", "runs/cert-watch/91-3")] * 2
     assert [r["status"] for r in notify.history(db, 10)[0]] == ["sent", "failed"]
     assert client.get("/api/v1/loops/cert-watch/runs/91-3").status_code == 200
     page = client.get("/loops/cert-watch/runs/91-3?fk_open=runs%2Fcert-watch%2F91-3")
@@ -80,7 +80,7 @@ def test_replay_and_retry_after_restart(made, monkeypatch):
         data.finish("cert-watch", "91-4", "2030-03-03T04:05:06Z", "changed", "private", 86400, 1)
     )
     sweep.run(db, s)
-    assert calls[-1] == ("cert-watch", "Changed", "runs/cert-watch/91-4")
+    assert calls[-1] == ("Certificate watch", "private", "runs/cert-watch/91-4")
     alerts.preference(db, "cert-watch", alerts.Change(enabled=False, revision=-1))
     alerts.preference(db, "cert-watch", alerts.Change(enabled=True, revision=1))
     sweep.run(db, s)
@@ -107,7 +107,7 @@ def test_nothing_stays_in_history_and_only_alerts_for_a_request(made, monkeypatc
         )
     sweep.run(db, s)
     sweep.run(open_db(db.path), s)
-    assert calls == [("cert-watch needs you", "Choose a date.", "runs/cert-watch/31-2")]
+    assert calls == [("Certificate watch needs you", "Choose a date.", "runs/cert-watch/31-2")]
     run_detail = client.get("/api/v1/loops/cert-watch/runs/31-1").json()
     assert run_detail["outcome_label"] == "Nothing to do"
 
@@ -142,11 +142,31 @@ def test_needs_you_replaces_the_outcome_and_survives_muting(made, monkeypatch):
     db = open_db(db.path)
     sweep.run(db, s)
     sweep.run(db, s)
-    renewal = ("cert-watch needs you", "Check the renewal.", "runs/cert-watch/21-1")
+    renewal = ("Certificate watch needs you", "Check the renewal.", "runs/cert-watch/21-1")
     preview = " ".join(request.split())[:499].rstrip() + "…"
-    assert calls == [renewal, ("disk-health needs you", preview, "runs/disk-health/21-2"), renewal]
+    assert calls == [renewal, ("Disk health needs you", preview, "runs/disk-health/21-2"), renewal]
     run = client.get("/api/v1/loops/disk-health/runs/21-2").json()
     assert run["needs_human"] == request.strip()
+
+
+@pytest.mark.parametrize(
+    "outcome, summary, body",
+    [
+        (
+            "changed",
+            data.UPDATE,
+            data.UPDATE.split("\n\nFullest", maxsplit=1)[0].replace("\n\n", "\n"),
+        ),
+        ("changed", "One new item\n\nPrice  £10", "One new item"),
+        ("changed", "First line\nnot in the agreed shape", "First line"),
+        ("changed", "", "Changed"),
+        ("partial", "Shop not read\n\nIt refused.", "Partial · Shop not read\nIt refused."),
+        ("changed", "Sale\n\n" + "Long. " * 90, "Sale\n" + ("Long. " * 90)[:239] + "…"),
+    ],
+)
+def test_an_alert_has_the_headline_and_the_start_of_the_findings(outcome, summary, body):
+    row = {"loop_name": "Disk health", "outcome": outcome, "summary": summary, "needs_human": ""}
+    assert view.alert_message(row) == ("Disk health", body)
 
 
 def test_crash_is_reported_without_channel_urls(settings, monkeypatch):

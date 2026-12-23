@@ -7,7 +7,9 @@ import sqlite3
 from pathlib import Path
 
 from fieldkit import runs
-from fieldkit.db import DB
+from fieldkit.db import DB, add_column
+
+from . import catalogue
 
 SCHEMA = runs.SCHEMA + """
 -- One row per run of a loop, kept for good (the log store keeps 28 days). Each record of a
@@ -43,7 +45,8 @@ CREATE TABLE IF NOT EXISTS loop_runs (
 CREATE INDEX IF NOT EXISTS loop_runs_at ON loop_runs (at);
 CREATE INDEX IF NOT EXISTS loop_runs_loop ON loop_runs (loop, at);
 -- One row per loop ever seen, in a record or in the catalogue. purpose and schedule come from
--- the catalogue; listed is 0 once the catalogue no longer has it.
+-- the catalogue; listed is 0 once the catalogue no longer has it. name (added in migrate) is what
+-- people see: the catalogue's, else the slug in words. It stays when the loop leaves the catalogue.
 CREATE TABLE IF NOT EXISTS loops (
     slug TEXT PRIMARY KEY,
     first_seen TEXT NOT NULL DEFAULT '',  -- its oldest record
@@ -101,7 +104,12 @@ CREATE TABLE IF NOT EXISTS price_points (
 
 def migrate(c: sqlite3.Connection) -> None:
     """Columns added after the first release go here, one ``add_column`` each."""
-    del c
+    add_column(c, "loops", "name", "TEXT NOT NULL DEFAULT ''")
+    # At every start, so one that was cut off after the column was added is put right.
+    slugs = [row["slug"] for row in c.execute("SELECT slug FROM loops WHERE name = ''")]
+    c.executemany(
+        "UPDATE loops SET name = ? WHERE slug = ?", [(catalogue.spoken(s), s) for s in slugs]
+    )
 
 
 def open_db(path: Path) -> DB:

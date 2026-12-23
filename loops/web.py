@@ -102,7 +102,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
     def run_row(run_id: str):
         if not (run_id.isascii() and run_id.isdigit() and len(run_id) < 16):
             return None
-        return db.one("SELECT * FROM loop_runs WHERE id = ?", int(run_id))
+        return view.one_run(db, "id = ?", int(run_id))
 
     @app.get("/", response_class=HTMLResponse)
     def needs(request: Request):
@@ -152,13 +152,14 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             return RedirectResponse(target, status_code=302)
         if not (catalogue.SLUG.fullmatch(slug) and alerts.RUN_ID.fullmatch(run)):
             raise pages.not_found("Run not found", "Open Runs", "/runs")
-        known = loop_row(slug) is not None
+        known = loop_row(slug)
         return page(
             request,
             "waiting.html",
             "runs",
             slug=slug,
-            known=known,
+            title=known["name"] if known else catalogue.spoken(slug),
+            known=known is not None,
             retry=request.url.path,
             empty=view.RUN_WAITING,
         )
@@ -356,14 +357,14 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     def run_json(run_id: str) -> dict:
         row = None
         if run_id.isascii() and run_id.isdigit() and len(run_id) < 16:
-            row = db.one("SELECT * FROM loop_runs WHERE id = ?", int(run_id))
+            row = view.one_run(db, "id = ?", int(run_id))
         if row is None:
             raise api.Problem(404, "No run by that id.")
         return detail(view.run_detail(row, view.now(), tz))
 
     @app.get("/api/v1/loops/{slug}/runs/{run}")
     def mailed_run_json(slug: str, run: str) -> dict:
-        row = db.one("SELECT * FROM loop_runs WHERE loop = ? AND run = ?", slug, run)
+        row = view.one_run(db, "loop = ? AND run = ?", slug, run)
         if row is None:
             raise api.Problem(404, view.RUN_WAITING[0] + ".")
         return detail(view.run_detail(row, view.now(), tz))

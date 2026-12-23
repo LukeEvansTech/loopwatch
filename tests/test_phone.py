@@ -155,7 +155,8 @@ def test_progress_uses_the_same_rows_as_the_run_and_loop_facts(made):
         {"label": "Disk", "value": "sdb  (spare)"},
     ]
     headline = "Two drives checked"
-    expected = {**before, "summary": headline, "lines": rows + before["lines"]}
+    own = [f for f in before["lines"] if f["label"] not in ("Fullest", "Self-tests")]
+    expected = {**before, "summary": headline, "findings": None, "lines": rows + own}
     assert client.get("/api/v1/runs/2").json() == expected
     assert client.get("/api/v1/loops/disk-health/runs/1767333600-12").json() == expected
     loop = client.get("/api/v1/loops/disk-health").json()
@@ -165,6 +166,7 @@ def test_progress_uses_the_same_rows_as_the_run_and_loop_facts(made):
     # The loop index searches the complete summary, including the figures.
     index = client.get("/api/v1/loops").json()["items"]
     assert next(i for i in index if i["slug"] == "disk-health")["summary"] == summary
+    assert next(i for i in index if i["slug"] == "disk-health")["headline"] == headline
     for path, first in (("/runs/2", "Started"), ("/loops/disk-health", "Purpose")):
         page = client.get(path).text
         assert page.index(headline) < page.index("<dt>Space left</dt><dd>15 GB</dd>")
@@ -191,6 +193,8 @@ def test_only_summary_rows_link_bare_addresses(made):
         "First line\nDisk  sda",
         "Headline\n\nDisk  sda\nAnother paragraph",
         "Headline\n\nDisk  ",
+        "Headline\n\n- one\n- two",
+        "Headline\n\nOne finding.\n\nAnother paragraph",
         "Headline\n\n  Missing label",
         "Headline\n\nDisk  sda\nDisk  sda",
         "Headline\n\nSite  Café\nSite  Cafe\u0301",
@@ -202,9 +206,26 @@ def test_ambiguous_updates_stay_intact(made, summary):
     client, db, _ = made
     before = client.get("/api/v1/runs/2").json()
     db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", summary)
-    assert client.get("/api/v1/runs/2").json() == {**before, "summary": summary}
+    own = [f for f in before["lines"] if f["label"] not in ("Fullest", "Self-tests")]
+    expected = {**before, "summary": summary, "findings": None, "lines": own}
+    assert client.get("/api/v1/runs/2").json() == expected
     assert client.get(ROUTES["runs"]).json()["items"][0]["summary"] == summary
     assert client.get("/api/v1/loops/disk-health").json()["loop"]["summary"] == summary
+
+
+@pytest.mark.parametrize("rows", ["", "\n\nPrice  £10"])
+def test_findings_are_the_paragraph_under_the_headline(made, rows):
+    client, db, _ = made
+    summary = "Sale over\n\nBack to <full> price. No stock until May." + rows
+    db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", summary)
+    run = client.get("/api/v1/runs/2").json()
+    loop = client.get("/api/v1/loops/disk-health").json()["loop"]
+    for item in (run, loop):
+        assert item["summary"] == "Sale over"
+        assert item["findings"] == "Back to <full> price. No stock until May."
+        assert (item["lines"][0] == {"label": "Price", "value": "£10"}) == bool(rows)
+    for path in ("/runs/2", "/loops/disk-health"):
+        assert "<p>Back to &lt;full&gt; price. No stock until May.</p>" in client.get(path).text
 
 
 def test_needs_links_match_the_page_on_both_details_and_mailed_runs(made):

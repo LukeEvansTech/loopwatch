@@ -3,7 +3,7 @@
   "items": [
     {
       "slug": "backup-check",
-      "name": "backup-check",
+      "name": "Backup check",
       "path": "/loops/backup-check",
       "purpose": "Check last night's backups finished.",
       "state": "running",
@@ -13,6 +13,7 @@
       "last_outcome": null,
       "last_finish_text": null,
       "summary": null,
+      "headline": null,
       "last_run_at": "2026-01-02T11:58:00Z",
       "last_run_text": "Fri 2 Jan 2026, 11:58",
       "last_run_path": "/runs/8",
@@ -33,7 +34,7 @@
     },
     {
       "slug": "cert-watch",
-      "name": "cert-watch",
+      "name": "Certificate watch",
       "path": "/loops/cert-watch",
       "purpose": null,
       "state": "stale",
@@ -43,6 +44,7 @@
       "last_outcome": "Partial",
       "last_finish_text": "Fri 2 Jan 2026, 07:01",
       "summary": "Read 5 of 6 hosts.",
+      "headline": "Read 5 of 6 hosts.",
       "last_run_at": "2026-01-02T07:00:00Z",
       "last_run_text": "Fri 2 Jan 2026, 07:00",
       "last_run_path": "/runs/7",
@@ -63,7 +65,7 @@
     },
     {
       "slug": "disk-health",
-      "name": "disk-health",
+      "name": "Disk health",
       "path": "/loops/disk-health",
       "purpose": "Watch disk space and SMART health.",
       "state": "ok",
@@ -72,7 +74,8 @@
       "index_time": "06:04",
       "last_outcome": "Changed",
       "last_finish_text": "Fri 2 Jan 2026, 06:04",
-      "summary": "sdd is at 91%: warned once.",
+      "summary": "sdd is at 91%: warned once.\n\nIt grows about 1% a day, so it fills in nine days. The other three disks have plenty of room, and the overnight self-tests found no errors.\n\nFullest  sdd 91% · sda 42%\nSelf-tests  4 of 4 passed",
+      "headline": "sdd is at 91%: warned once.",
       "last_run_at": "2026-01-02T06:00:01Z",
       "last_run_text": "Fri 2 Jan 2026, 06:00",
       "last_run_path": "/runs/2",
@@ -93,7 +96,7 @@
     },
     {
       "slug": "link-audit",
-      "name": "link-audit",
+      "name": "Link audit",
       "path": "/loops/link-audit",
       "purpose": "Find dead links in the notes.",
       "state": "new",
@@ -103,6 +106,7 @@
       "last_outcome": null,
       "last_finish_text": null,
       "summary": null,
+      "headline": null,
       "last_run_at": null,
       "last_run_text": null,
       "last_run_path": null,
@@ -123,7 +127,7 @@
     },
     {
       "slug": "mail-poll",
-      "name": "mail-poll",
+      "name": "Mail filing",
       "path": "/loops/mail-poll",
       "purpose": "File new mail and flag what needs a reply.",
       "state": "failed",
@@ -133,6 +137,7 @@
       "last_outcome": "Failed",
       "last_finish_text": "Fri 2 Jan 2026, 11:45",
       "summary": "Mailbox refused the sign-in.",
+      "headline": "Mailbox refused the sign-in.",
       "last_run_at": "2026-01-02T11:45:00Z",
       "last_run_text": "Fri 2 Jan 2026, 11:45",
       "last_run_path": "/runs/4",
@@ -156,7 +161,7 @@
   "retired": [
     {
       "slug": "feed-digest",
-      "name": "feed-digest",
+      "name": "Feed digest",
       "path": "/loops/feed-digest",
       "purpose": null,
       "state": "retired",
@@ -166,6 +171,7 @@
       "last_outcome": "Changed",
       "last_finish_text": "Fri 26 Dec 2025, 07:05",
       "summary": "Sent the last digest.",
+      "headline": "Sent the last digest.",
       "last_run_at": "2025-12-26T07:00:00Z",
       "last_run_text": "Fri 26 Dec 2025, 07:00",
       "last_run_path": "/runs/9",

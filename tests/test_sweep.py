@@ -50,7 +50,7 @@ def test_a_runs_records_merge_into_one_row(env):
     assert sweep.store(db, data.RECORDS) == (len(data.RECORDS), 0)
     row = run_of(db, "1767333600-12")
     assert (row["started"], row["finished"]) == ("2026-01-02T06:00:01Z", "2026-01-02T06:04:31Z")
-    assert (row["outcome"], row["summary"]) == ("changed", "sdd is at 91%: warned once.")
+    assert (row["outcome"], row["summary"]) == ("changed", data.UPDATE)
     assert (row["every_s"], row["max_age_s"], row["duration_s"]) == (21600, 43800, 270)
     assert row["report"] == data.REPORT and row["state"] == data.STATE
     assert row["at"] == row["started"] and row["setup"] == "v12"
@@ -205,7 +205,16 @@ def test_the_catalogue_is_read_hourly_and_a_failure_is_tried_again(env, monkeypa
     assert names(sweep.run(db, s)) == ["catalogue", "loop records"]
     assert db.one("SELECT purpose FROM loops WHERE slug = 'disk-health'")["purpose"] == "New words."
     gone = db.one("SELECT * FROM loops WHERE slug = 'mail-poll'")  # still a loop, no longer listed
-    assert (gone["listed"], gone["schedule"]) == (0, "")
+    assert (gone["listed"], gone["schedule"], gone["name"]) == (0, "", "Mail filing")
+    assert db.one("SELECT name FROM loops WHERE slug = 'feed-digest'")["name"] == "Feed digest"
+
+
+def test_a_database_from_before_names_is_given_them(env):
+    _, db, _ = env
+    sweep.store(db, data.RECORDS)
+    db.run("ALTER TABLE loops DROP COLUMN name")
+    names = {r["slug"]: r["name"] for r in open_db(db.path).all("SELECT slug, name FROM loops")}
+    assert names["disk-health"] == "Disk health" and all(names.values())
 
 
 def test_a_read_does_not_start_while_another_holds_the_lock(env):
@@ -215,17 +224,23 @@ def test_a_read_does_not_start_while_another_holds_the_lock(env):
     assert sweep.run(db, s) > 0
 
 
-def test_only_the_schedule_and_purpose_lines_are_taken_from_a_prompt():
-    prompt = (
-        "# Disk health\n\nSchedule: `0 */6 * * *`\n**Purpose:** Watch the disks.\n\nSecret steps."
-    )
-    assert catalogue.facts(prompt) == {"schedule": "0 */6 * * *", "purpose": "Watch the disks."}
-    assert catalogue.facts("Do the thing.") == {"schedule": "", "purpose": ""}
+def test_only_the_name_schedule_and_purpose_lines_are_taken_from_a_prompt():
+    prompt = "# disk-health\n\n- Name: Disk watch\nSchedule: `0 */6 * * *`\n**Purpose:** Watch the disks.\n\nSecret steps."
+    assert catalogue.facts(prompt) == {
+        "name": "Disk watch",
+        "schedule": "0 */6 * * *",
+        "purpose": "Watch the disks.",
+    }
+    assert catalogue.facts("Do the thing.") == {"name": "", "schedule": "", "purpose": ""}
     assert catalogue.facts("Schedule: every morning\nPurpose: " + "x" * 900) == {
+        "name": "",
         "schedule": "",
         "purpose": "x" * 300,
     }
     assert catalogue.facts("- schedule: 61 * * * *")["schedule"] == ""
+    assert catalogue.facts("# d\n\n## Mail\n\nName: <product>")["name"] == ""
+    lead = catalogue.facts("# d\n\n- Name: Disk watch\n\nNightly check. More.")
+    assert (lead["name"], lead["purpose"]) == ("Disk watch", "Nightly check.")
 
 
 def test_the_catalogue_reads_each_loops_prompt_and_keeps_no_prompt_text(monkeypatch):
@@ -253,7 +268,9 @@ def test_the_catalogue_reads_each_loops_prompt_and_keeps_no_prompt_text(monkeypa
 
     monkeypatch.setattr(catalogue.net, "request", get)
     found = catalogue.read("example/loops", token)
-    assert found == {"disk-health": {"schedule": "0 */6 * * *", "purpose": "Watch the disks."}}
+    assert found == {
+        "disk-health": {"name": "", "schedule": "0 */6 * * *", "purpose": "Watch the disks."}
+    }
     assert all(m == "GET" and b == token for m, _, b in asked) and len(asked) == 3
     assert catalogue.prompt_url("example/loops", "disk-health") == (
         "https://github.com/example/loops/blob/HEAD/loops/disk-health/prompt.md"
@@ -297,8 +314,13 @@ def test_settings_that_would_be_written_into_a_query_or_a_link_are_checked(setti
 def test_facts_reads_a_schedule_inside_a_sentence_and_the_lead_paragraph_as_purpose():
     prompt = "# disk-health\n\nNightly check of the disks. Read-only.\n\n- Slug: `disk-health`.\n- Schedule: `37 1 * * *` (UTC). Runs at night.\n"
     assert catalogue.facts(prompt) == {
+        "name": "",
         "schedule": "37 1 * * *",
         "purpose": "Nightly check of the disks.",
     }
     inline = "# mail-poll\n\n- **How often is a setting.** Schedule: `30 6,12,18 * * *` (UTC; later in summer)\n"
-    assert catalogue.facts(inline) == {"schedule": "30 6,12,18 * * *", "purpose": ""}
+    assert catalogue.facts(inline) == {
+        "name": "",
+        "schedule": "30 6,12,18 * * *",
+        "purpose": "",
+    }

@@ -2,6 +2,7 @@
   "id": 2,
   "path": "/runs/2",
   "loop": "disk-health",
+  "loop_name": "Disk health",
   "loop_path": "/loops/disk-health",
   "outcome": "changed",
   "outcome_label": "Changed",
@@ -13,8 +14,16 @@
   "took_text": "4 min 30 s",
   "needs_human": "Free space on sdd or approve a bigger disk.\nIt fills in about nine days.",
   "has_report": true,
-  "finished_at": "2026-01-02T06:04:31Z",
+  "findings": "It grows about 1% a day, so it fills in nine days. The other three disks have plenty of room, and the overnight self-tests found no errors.",
   "lines": [
+    {
+      "label": "Fullest",
+      "value": "sdd 91% · sda 42%"
+    },
+    {
+      "label": "Self-tests",
+      "value": "4 of 4 passed"
+    },
     {
       "label": "Started",
       "value": "Fri 2 Jan 2026, 06:00"
@@ -36,6 +45,7 @@
       "value": "model-large"
     }
   ],
+  "finished_at": "2026-01-02T06:04:31Z",
   "needs_title": "Needs you",
   "state_title": "Saved state",
   "state_rows": [
