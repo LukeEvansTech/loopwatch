@@ -104,11 +104,12 @@ CREATE TABLE IF NOT EXISTS price_points (
 
 def migrate(c: sqlite3.Connection) -> None:
     """Columns added after the first release go here, one ``add_column`` each."""
-    if add_column(c, "loops", "name", "TEXT NOT NULL DEFAULT ''"):
-        slugs = [row["slug"] for row in c.execute("SELECT slug FROM loops")]
-        c.executemany(
-            "UPDATE loops SET name = ? WHERE slug = ?", [(catalogue.spoken(s), s) for s in slugs]
-        )
+    add_column(c, "loops", "name", "TEXT NOT NULL DEFAULT ''")
+    # At every start, so one that was cut off after the column was added is put right.
+    slugs = [row["slug"] for row in c.execute("SELECT slug FROM loops WHERE name = ''")]
+    c.executemany(
+        "UPDATE loops SET name = ? WHERE slug = ?", [(catalogue.spoken(s), s) for s in slugs]
+    )
 
 
 def open_db(path: Path) -> DB:

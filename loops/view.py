@@ -199,7 +199,7 @@ APP_FACTS = {
 
 
 def _update(text: str | None) -> tuple[str | None, str | None, list[dict[str, str]]]:
-    """A headline, its findings as a paragraph, then rows of label and value separated by two
+    """A headline, its findings as one line, then rows of label and value separated by two
     spaces, with an empty line between the parts. The findings or the rows can be missing.
     Keep the whole original if any other part is prose or cannot be drawn as a row."""
     lines = text.splitlines() if text else []
@@ -207,9 +207,10 @@ def _update(text: str | None) -> tuple[str | None, str | None, list[dict[str, st
         return text, None, []
     body = lines[2:]
     findings = None
-    end = next((n for n, line in enumerate(body) if not line.strip()), len(body))
-    if end and not any("  " in line for line in body[:end]):
-        findings, body = " ".join(line.strip() for line in body[:end]), body[end + 1 :]
+    # Findings are one line on their own. More lines than that could be a list, which joining would
+    # spoil, and two spaces make a row.
+    if body[0].strip() and "  " not in body[0] and not "".join(body[1:2]).strip():
+        findings, body = body[0], body[2:]
     rows = []
     seen = set()
     for line in body:

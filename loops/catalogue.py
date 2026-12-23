@@ -53,11 +53,12 @@ def facts(prompt: str) -> dict[str, str]:
         cron = ""  # shown as a loop with no schedule, never as a wrong one
     found = _PURPOSE.search(prompt)
     purpose = found.group(1).strip() if found else ""
-    if not found and (lead := _LEAD.search(prompt)):
+    if not found and (lead := _LEAD.search(_NAME.sub("", prompt, count=1))):
         # The first sentence only: the lead paragraph runs on into detail.
         purpose = re.split(r"(?<=[.!?])\s", lead.group(1).strip(), maxsplit=1)[0]
     purpose = purpose[:PURPOSE_MAX]
-    named = _NAME.search(prompt)
+    # Before the first section only: further down, a Name line is part of what the loop writes.
+    named = _NAME.search(prompt.split("\n## ", 1)[0])
     name = named.group(1).strip()[:NAME_MAX] if named else ""
     return {"name": name, "schedule": cron, "purpose": purpose}
 

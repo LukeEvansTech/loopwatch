@@ -25,8 +25,8 @@ and `/metrics` behind one.
 - **Runs**: every run of every loop, filtered by loop and outcome.
 - **Reads**: this app's own reads of the log store.
 
-A summary can have up to three parts with an empty line between them: a headline, a paragraph of
-findings, and one fact per line with two spaces between the label and value. Lists show the
+A summary can have up to three parts with an empty line between them: a headline, its
+findings as a paragraph on one line, and one fact per line with two spaces between the label and value. Lists show the
 headline. The loop and run details show the findings under it and put the rows first in the facts
 table. Other summaries stay as written.
 

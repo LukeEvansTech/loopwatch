@@ -238,6 +238,9 @@ def test_only_the_name_schedule_and_purpose_lines_are_taken_from_a_prompt():
         "purpose": "x" * 300,
     }
     assert catalogue.facts("- schedule: 61 * * * *")["schedule"] == ""
+    assert catalogue.facts("# d\n\n## Mail\n\nName: <product>")["name"] == ""
+    lead = catalogue.facts("# d\n\n- Name: Disk watch\n\nNightly check. More.")
+    assert (lead["name"], lead["purpose"]) == ("Disk watch", "Nightly check.")
 
 
 def test_the_catalogue_reads_each_loops_prompt_and_keeps_no_prompt_text(monkeypatch):

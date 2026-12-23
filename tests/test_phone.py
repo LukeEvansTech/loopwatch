@@ -193,6 +193,8 @@ def test_only_summary_rows_link_bare_addresses(made):
         "First line\nDisk  sda",
         "Headline\n\nDisk  sda\nAnother paragraph",
         "Headline\n\nDisk  ",
+        "Headline\n\n- one\n- two",
+        "Headline\n\nOne finding.\n\nAnother paragraph",
         "Headline\n\n  Missing label",
         "Headline\n\nDisk  sda\nDisk  sda",
         "Headline\n\nSite  Café\nSite  Cafe\u0301",
@@ -214,7 +216,7 @@ def test_ambiguous_updates_stay_intact(made, summary):
 @pytest.mark.parametrize("rows", ["", "\n\nPrice  £10"])
 def test_findings_are_the_paragraph_under_the_headline(made, rows):
     client, db, _ = made
-    summary = "Sale over\n\nBack to <full> price.\nNo stock until May." + rows
+    summary = "Sale over\n\nBack to <full> price. No stock until May." + rows
     db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", summary)
     run = client.get("/api/v1/runs/2").json()
     loop = client.get("/api/v1/loops/disk-health").json()["loop"]

@@ -152,7 +152,11 @@ def test_needs_you_replaces_the_outcome_and_survives_muting(made, monkeypatch):
 @pytest.mark.parametrize(
     "outcome, summary, body",
     [
-        ("changed", data.UPDATE, data.UPDATE.split("\n\nFullest")[0].replace("\n\n", "\n")),
+        (
+            "changed",
+            data.UPDATE,
+            data.UPDATE.split("\n\nFullest", maxsplit=1)[0].replace("\n\n", "\n"),
+        ),
         ("changed", "One new item\n\nPrice  £10", "One new item"),
         ("changed", "First line\nnot in the agreed shape", "First line"),
         ("changed", "", "Changed"),
