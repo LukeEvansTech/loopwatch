@@ -16,7 +16,7 @@
       {% for r in items %}
       <tr>
         <td><a href="{{ fk.href(r.path) }}">{{ fkp.when(r.started_at) }}</a></td>
-        {% if show_loop %}<td data-label="Loop"><a href="{{ fk.href(r.loop_path) }}">{{ r.loop }}</a></td>{% endif %}
+        {% if show_loop %}<td data-label="Loop"><a href="{{ fk.href(r.loop_path) }}">{{ r.loop_name }}</a></td>{% endif %}
         <td data-label="Outcome">{{ fkp.badge(r.outcome_label, r.tone) }}</td>
         <td class="r num" data-label="Took">{{ r.took_text or "" }}</td>
         <td data-label="Summary" class="wide">

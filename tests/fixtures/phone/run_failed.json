@@ -2,6 +2,7 @@
   "id": 4,
   "path": "/runs/4",
   "loop": "mail-poll",
+  "loop_name": "Mail filing",
   "loop_path": "/loops/mail-poll",
   "outcome": "failed",
   "outcome_label": "Failed",
@@ -13,7 +14,7 @@
   "took_text": "40 s",
   "needs_human": null,
   "has_report": false,
-  "finished_at": "2026-01-02T11:45:40Z",
+  "findings": null,
   "lines": [
     {
       "label": "Started",
@@ -40,6 +41,7 @@
       "value": "model-large"
     }
   ],
+  "finished_at": "2026-01-02T11:45:40Z",
   "needs_title": "Needs you",
   "state_title": "Saved state",
   "state_rows": [],

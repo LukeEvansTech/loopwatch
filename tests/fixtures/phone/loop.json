@@ -7,7 +7,7 @@
   "prices": null,
   "loop": {
     "slug": "cert-watch",
-    "name": "cert-watch",
+    "name": "Certificate watch",
     "path": "/loops/cert-watch",
     "purpose": null,
     "state": "stale",
@@ -17,6 +17,7 @@
     "last_outcome": "Partial",
     "last_finish_text": "Fri 2 Jan 2026, 07:01",
     "summary": "Read 5 of 6 hosts.",
+    "headline": "Read 5 of 6 hosts.",
     "last_run_at": "2026-01-02T07:00:00Z",
     "last_run_text": "Fri 2 Jan 2026, 07:00",
     "last_run_path": "/runs/7",
@@ -34,6 +35,7 @@
     "needs_path": null,
     "needs_run_id": null,
     "needs_label": "Open the run",
+    "findings": null,
     "lines": [
       {
         "label": "Schedule",
@@ -63,6 +65,7 @@
         "id": 7,
         "path": "/runs/7",
         "loop": "cert-watch",
+        "loop_name": "Certificate watch",
         "loop_path": "/loops/cert-watch",
         "outcome": "partial",
         "outcome_label": "Partial",
@@ -79,6 +82,7 @@
         "id": 6,
         "path": "/runs/6",
         "loop": "cert-watch",
+        "loop_name": "Certificate watch",
         "loop_path": "/loops/cert-watch",
         "outcome": "missed",
         "outcome_label": "Missed",
@@ -95,6 +99,7 @@
         "id": 5,
         "path": "/runs/5",
         "loop": "cert-watch",
+        "loop_name": "Certificate watch",
         "loop_path": "/loops/cert-watch",
         "outcome": "nothing",
         "outcome_label": "Nothing to do",

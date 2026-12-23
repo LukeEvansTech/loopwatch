@@ -5,7 +5,7 @@
   "items": [
     {
       "slug": "disk-health",
-      "name": "disk-health",
+      "name": "Disk health",
       "path": "/loops/disk-health",
       "purpose": "Watch disk space and SMART health.",
       "state": "ok",
@@ -14,7 +14,8 @@
       "index_time": "06:04",
       "last_outcome": "Changed",
       "last_finish_text": "Fri 2 Jan 2026, 06:04",
-      "summary": "sdd is at 91%: warned once.",
+      "summary": "sdd is at 91%: warned once.\n\nIt grows about 1% a day, so it fills in nine days. The other three disks have plenty of room, and the overnight self-tests found no errors.\n\nFullest  sdd 91% · sda 42%\nSelf-tests  4 of 4 passed",
+      "headline": "sdd is at 91%: warned once.",
       "last_run_at": "2026-01-02T06:00:01Z",
       "last_run_text": "Fri 2 Jan 2026, 06:00",
       "last_run_path": "/runs/2",

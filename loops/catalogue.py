@@ -1,5 +1,5 @@
 """Reads the loop catalogue from a GitHub repository: ``loops/<slug>/prompt.md``. Only the
-``Schedule:`` and ``Purpose:`` lines are taken; the prompt itself is never stored or shown.
+``Name:``, ``Schedule:`` and ``Purpose:`` lines are taken; the prompt itself is never stored or shown.
 Nothing here writes. Every function raises on a failed read."""
 
 from __future__ import annotations
@@ -19,7 +19,14 @@ _SCHEDULE = re.compile(r"Schedule:[*_]*[ \t]*(?:`([^`\n]+)`|((?:\S+[ \t]+){4}\S+
 # The paragraph under the title says what the loop is for when no Purpose line does.
 _LEAD = re.compile(r"\A\s*#[^\n]*\n+([^\n#>|`-][^\n]*)")
 _PURPOSE = re.compile(_LINE.format("Purpose"), re.I | re.M)
+_NAME = re.compile(_LINE.format("Name"), re.I | re.M)
 PURPOSE_MAX = 300
+NAME_MAX = 60
+
+
+def spoken(slug: str) -> str:
+    """The name of a loop whose prompt gives none: ``disk-health`` is "Disk health"."""
+    return slug.replace("-", " ").capitalize()
 
 
 def _get(path: str, token: str) -> Any:
@@ -34,8 +41,8 @@ def _get(path: str, token: str) -> Any:
 
 
 def facts(prompt: str) -> dict[str, str]:
-    """The schedule (a five-field cron line, UTC) and the purpose named in a prompt file; ""
-    for one that is absent or, for the schedule, not a cron line."""
+    """The display name, the schedule (a five-field cron line, UTC) and the purpose in a prompt
+    file; "" for one that is absent or, for the schedule, not a cron line."""
     found = _SCHEDULE.search(prompt)
     cron = " ".join((found.group(1) or found.group(2)).split()) if found else ""
     try:
@@ -50,11 +57,13 @@ def facts(prompt: str) -> dict[str, str]:
         # The first sentence only: the lead paragraph runs on into detail.
         purpose = re.split(r"(?<=[.!?])\s", lead.group(1).strip(), maxsplit=1)[0]
     purpose = purpose[:PURPOSE_MAX]
-    return {"schedule": cron, "purpose": purpose}
+    named = _NAME.search(prompt)
+    name = named.group(1).strip()[:NAME_MAX] if named else ""
+    return {"name": name, "schedule": cron, "purpose": purpose}
 
 
 def read(repo: str, token: str) -> dict[str, dict[str, str]]:
-    """Every loop in the catalogue: ``{slug: {"schedule": ..., "purpose": ...}}``."""
+    """Every loop in the catalogue: ``{slug: {"name": ..., "schedule": ..., "purpose": ...}}``."""
     listing = _get(f"repos/{repo}/contents/loops", token)
     if not isinstance(listing, list):
         raise ValueError("the catalogue has no loops directory")

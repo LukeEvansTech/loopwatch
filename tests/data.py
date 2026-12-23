@@ -29,14 +29,22 @@ Checked **4 disks** on `store-1`. One is *close* to its limit.
 
 See [the runbook](https://example.test/runbook) <b>before</b> deleting anything.
 """
+# The three parts of an update: a headline, its findings and its rows.
+UPDATE = """sdd is at 91%: warned once.
+
+It grows about 1% a day, so it fills in nine days. The other three disks have plenty of room, and the overnight self-tests found no errors.
+
+Fullest  sdd 91% · sda 42%
+Self-tests  4 of 4 passed"""
 STATE = '{"cursor": "2026-01-02", "disks": {"sda": 42, "sdd": 91}, "warned": ["sdd"], "retries": 0}'
 CATALOGUE = {
     "disk-health": {"schedule": "0 */6 * * *", "purpose": "Watch disk space and SMART health."},
     "mail-poll": {
+        "name": "Mail filing",
         "schedule": "*/15 * * * *",
         "purpose": "File new mail and flag what needs a reply.",
     },
-    "cert-watch": {"schedule": "0 7 * * *", "purpose": ""},
+    "cert-watch": {"name": "Certificate watch", "schedule": "0 7 * * *", "purpose": ""},
     "backup-check": {"schedule": "", "purpose": "Check last night's backups finished."},
     "link-audit": {"schedule": "0 5 * * 1", "purpose": "Find dead links in the notes."},
 }
@@ -93,7 +101,7 @@ RECORDS = [
         "1767333600-12",
         "2026-01-02T06:04:31Z",
         "changed",
-        "sdd is at 91%: warned once.",
+        UPDATE,
         43800,
         270,
         needs_human="Free space on sdd or approve a bigger disk.\nIt fills in about nine days.",

@@ -47,6 +47,9 @@ FILTER = {
     "unfinished": "finished = '' AND missed = 0",
     "missed": "missed = 1",
 }
+BY_NAME = "ORDER BY name COLLATE NOCASE, slug"
+# Every run with its loop's row, for the name: storing a record always makes the loop's row.
+NAMED_RUNS = "loop_runs JOIN loops ON slug = loop"
 MISSED = "No run started at the time one was due."
 NEEDS_TITLE = "Needs you"
 NEEDS_EMPTY = ("Nothing needs you", "No loop's last run asked for a person.")
@@ -61,13 +64,23 @@ def alert_choice(enabled: bool, revision: int) -> dict[str, Any]:
     }
 
 
-def alert_message(slug: str, outcome: str, needs_human: str) -> tuple[str, str]:
-    if needs_human:
-        preview = " ".join(needs_human.split())
-        if len(preview) > 500:
-            preview = preview[:499].rstrip() + "…"
-        return f"{slug} needs you", preview
-    return slug, OUTCOMES.get(outcome, ("Finished", "plain"))[0]
+def _clip(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def alert_message(row: Any) -> tuple[str, str]:
+    """A finished run's alert: the loop's name, then its request, or its headline and the start
+    of its findings. A headline alone does not say that a run failed, so its outcome leads."""
+    if row["needs_human"]:
+        return f"{row['loop_name']} needs you", _clip(row["needs_human"], 500)
+    label = OUTCOMES.get(row["outcome"], ("Finished", "plain"))[0]
+    text, findings, _ = _update(row["summary"])
+    # Text not in the agreed shape comes back whole: its first line is the headline.
+    headline = _clip(text.strip().splitlines()[0], 240) if text and text.strip() else ""
+    if row["outcome"] != "changed" or not headline:
+        headline = " · ".join(filter(None, (label, headline)))
+    return row["loop_name"], "\n".join(filter(None, (headline, _clip(findings or "", 240))))
 
 
 OPEN_PROMPT = "Prompt on GitHub"
@@ -118,6 +131,7 @@ def run_item(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
         "id": row["id"],
         "path": f"/runs/{row['id']}",
         "loop": row["loop"],
+        "loop_name": row["loop_name"],
         "loop_path": f"/loops/{row['loop']}",
         "outcome": key,
         "outcome_label": label,
@@ -184,32 +198,39 @@ APP_FACTS = {
 }
 
 
-def _update(text: str | None) -> tuple[str | None, list[dict[str, str]]]:
-    """A headline, an empty line, then label and value separated by two spaces.
-    Keep the whole original if any part is prose or cannot be drawn as a row."""
+def _update(text: str | None) -> tuple[str | None, str | None, list[dict[str, str]]]:
+    """A headline, its findings as a paragraph, then rows of label and value separated by two
+    spaces, with an empty line between the parts. The findings or the rows can be missing.
+    Keep the whole original if any other part is prose or cannot be drawn as a row."""
     lines = text.splitlines() if text else []
     if len(lines) < 3 or not lines[0].strip() or lines[1].strip():
-        return text, []
+        return text, None, []
+    body = lines[2:]
+    findings = None
+    end = next((n for n, line in enumerate(body) if not line.strip()), len(body))
+    if end and not any("  " in line for line in body[:end]):
+        findings, body = " ".join(line.strip() for line in body[:end]), body[end + 1 :]
     rows = []
     seen = set()
-    for line in lines[2:]:
+    for line in body:
         label, _, value = line.partition("  ")
         label, value = label.strip(), value.strip()
         # Swift identifies rows by the pair and considers equivalent Unicode spellings equal.
         key = (unicodedata.normalize("NFC", label), unicodedata.normalize("NFC", value))
         if not label or not value or label.casefold() in APP_FACTS or key in seen:
-            return text, []
+            return text, None, []
         seen.add(key)
         rows.append({"label": label, "value": value})
-    return lines[0], rows
+    return lines[0], findings, rows
 
 
 def _detail(item: dict[str, Any], facts: list[tuple[str, Any]]) -> dict[str, Any]:
     """Keep the loop's rows separate from the app's own facts for link handling on the web."""
-    headline, progress = _update(item["summary"])
+    headline, findings, progress = _update(item["summary"])
     return {
         **item,
         "summary": headline,
+        "findings": findings,
         "progress": progress,
         "lines": [{"label": k, "value": v} for k, v in facts if v],
     }
@@ -303,7 +324,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
     allowance = found.max_age_s or status.DEFAULT_MAX_AGE_S
     return {
         "slug": loop["slug"],
-        "name": loop["slug"],
+        "name": loop["name"],
         "path": f"/loops/{loop['slug']}",
         "purpose": loop["purpose"] or None,
         "state": key,
@@ -313,6 +334,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
         "last_outcome": word(finish["outcome"], OUTCOMES)[0] if finish else None,
         "last_finish_text": _when(finish["finished"], tz) if finish else None,
         "summary": (finish["summary"] if finish is not None else "") or None,
+        "headline": (_update(finish["summary"])[0] if finish is not None else "") or None,
         "last_run_at": _iso(newest["at"]) if newest is not None else None,
         "last_run_text": _when(newest["at"], tz) if newest is not None else None,
         "last_run_path": f"/runs/{newest['id']}" if newest is not None else None,
@@ -335,9 +357,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
 
 def loops(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
     """Every loop: those still going by name, then the retired ones."""
-    items = [
-        loop_item(db, row, at, tz, repo) for row in db.all("SELECT * FROM loops ORDER BY slug")
-    ]
+    items = [loop_item(db, row, at, tz, repo) for row in db.all(f"SELECT * FROM loops {BY_NAME}")]
     live = [i for i in items if i["state"] != "retired"]
     return {
         "count_text": pages.count(len(live), "loop"),
@@ -419,6 +439,7 @@ def today(db: DB, at: dt.datetime, tz: str) -> dict[str, Any]:
         target.append(
             {
                 "slug": loop["slug"],
+                "name": loop["name"],
                 "run_id": row["id"] if row else None,
                 "badge_label": label,
                 "tone": tone,
@@ -470,6 +491,13 @@ SHOWN = f"""CASE WHEN missed THEN '{OUTCOMES["missed"][0]} {MISSED}'
  ELSE outcome END"""
 
 
+def one_run(db: DB, where: str, *args: Any) -> Any:
+    """A run's row with its loop's name, for ``run_detail``; ``where`` is this app's own SQL."""
+    return db.one(
+        f"SELECT loop_runs.*, name loop_name FROM {NAMED_RUNS} WHERE {where}", *args
+    )  # nosec B608
+
+
 def run_filter(at: dt.datetime, loop: str, kind: str, q: str = "") -> tuple[str, tuple]:
     """The SQL condition for the Runs filters, its values bound. An outcome that is not a
     choice matches nothing, so a page never shows everything under a filter it ignored."""
@@ -480,7 +508,7 @@ def run_filter(at: dt.datetime, loop: str, kind: str, q: str = "") -> tuple[str,
     if kind:
         conds.append(FILTER.get(kind, "0"))
     if q:
-        conds.append(f"found(?, loop, {SHOWN}, summary, needs_human, note)")
+        conds.append(f"found(?, loop, name, {SHOWN}, summary, needs_human, note)")
         args += [q, at.strftime(status.FORMAT)]
     return " AND ".join(conds), tuple(args)
 
@@ -499,18 +527,18 @@ def run_list(  # pylint: disable=too-many-arguments
     page past the end is the last page (a web page); without, it is empty (the phone)."""
     cond, args = run_filter(at, loop, kind, q)
     where = f" WHERE {cond}" if cond else ""
-    total = db.one(f"SELECT COUNT(*) n FROM loop_runs{where}", *args)["n"]  # nosec B608
+    total = db.one(f"SELECT COUNT(*) n FROM {NAMED_RUNS}{where}", *args)["n"]  # nosec B608
     if clamp:
         page = pages.pager(page, PER_PAGE, total).page
     rows = db.all(
-        f"SELECT * FROM loop_runs{where} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",  # nosec B608
+        f"SELECT loop_runs.*, name loop_name FROM {NAMED_RUNS}{where} ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",  # nosec B608
         *args,
         PER_PAGE,
         (page - 1) * PER_PAGE,
     )
     items = [run_item(r, at, tz) for r in rows]
     for item in items:
-        item["summary"], _ = _update(item["summary"])
+        item["summary"], _, _ = _update(item["summary"])
     return {
         "items": items,
         "total": total,
@@ -521,13 +549,13 @@ def run_list(  # pylint: disable=too-many-arguments
 
 def filters(db: DB, loop: str, kind: str) -> dict[str, Any]:
     """The Runs filters as a phone or a form draws them: each choice's value and label."""
-    slugs = [r["slug"] for r in db.all("SELECT slug FROM loops ORDER BY slug")]
+    loops_by_name = db.all(f"SELECT slug, name FROM loops {BY_NAME}")
     return {
         "loop": {
             "label": "Loop",
             "blank": "All loops",
             "current": loop,
-            "choices": [{"value": s, "label": s} for s in slugs],
+            "choices": [{"value": r["slug"], "label": r["name"]} for r in loops_by_name],
         },
         "outcome": {
             "label": "Outcome",

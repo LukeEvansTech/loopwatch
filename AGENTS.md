@@ -15,7 +15,9 @@ table, since the app stores records and watches nothing for news.
   (`db.py`). Prices a loop follows: `prices.py`, stored from `prices` records and worded there. Freshness: `status.py`. Wording for pages and phone: `view.py`. Pages and
   `/api/v1`: `web.py` and `templates/`. The scheduler, run ledger, guard, page macros and
   metrics come from `fieldkit`; change them there, not here.
-- Words: Loop, Run, Summary (the one line a run writes), Report (its longer Markdown). The
+- Words: Loop, Run, Summary (the headline a run writes), findings (the sentences under it),
+  Report (its longer Markdown). People see a loop's name, never its slug; `loops.name` always
+  holds one. The
   app's own fetches from the log store are Reads (`/reads`), never runs.
 - Before pushing:
   `uv run --no-project --with-requirements requirements.txt --with-requirements requirements-dev.txt python -m pytest -q`,
@@ -35,7 +37,7 @@ table, since the app stores records and watches nothing for news.
   one link it writes (`markdown.linked`) is for a bare `https://` address, whose words are the
   address itself. Do not add a Markdown library or a `| safe` filter. Summaries and needs-you
   text go through `linked`; notes and state values are plain escaped text.
-- **The prompt is never stored or shown.** Only its `Schedule:` and `Purpose:` lines are kept;
+- **The prompt is never stored or shown.** Only its `Name:`, `Schedule:` and `Purpose:` lines are kept;
   pages link to the file on GitHub.
 - **A failed read is not an empty one.** A source that failed is recorded in `run_sources`;
   what was stored before stays. Records are kept for good and never deleted.

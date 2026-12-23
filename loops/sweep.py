@@ -103,10 +103,10 @@ def store(db: DB, records: list[dict]) -> tuple[int, int]:
                 skipped += 1
                 continue
             c.execute(
-                "INSERT INTO loops (slug, first_seen) VALUES (?, ?) ON CONFLICT(slug) DO UPDATE"
+                "INSERT INTO loops (slug, name, first_seen) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE"
                 " SET first_seen = excluded.first_seen"
                 " WHERE loops.first_seen = '' OR excluded.first_seen < loops.first_seen",
-                (loop, at),
+                (loop, catalogue.spoken(loop), at),
             )
             if event == "retire":
                 c.execute(
@@ -166,10 +166,13 @@ def store_catalogue(db: DB, found: dict[str, dict[str, str]]) -> None:
     with db.tx() as c:  # the catalogue is replaced whole, or not at all
         c.execute("UPDATE loops SET listed = 0, purpose = '', schedule = ''")
         c.executemany(
-            "INSERT INTO loops (slug, purpose, schedule, listed) VALUES (?, ?, ?, 1)"
-            " ON CONFLICT(slug) DO UPDATE SET purpose = excluded.purpose,"
+            "INSERT INTO loops (slug, name, purpose, schedule, listed) VALUES (?, ?, ?, ?, 1)"
+            " ON CONFLICT(slug) DO UPDATE SET name = excluded.name, purpose = excluded.purpose,"
             " schedule = excluded.schedule, listed = 1",
-            [(slug, f["purpose"], f["schedule"]) for slug, f in found.items()],
+            [
+                (slug, f.get("name") or catalogue.spoken(slug), f["purpose"], f["schedule"])
+                for slug, f in found.items()
+            ],
         )
 
 

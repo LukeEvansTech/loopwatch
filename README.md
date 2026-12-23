@@ -25,9 +25,10 @@ and `/metrics` behind one.
 - **Runs**: every run of every loop, filtered by loop and outcome.
 - **Reads**: this app's own reads of the log store.
 
-A summary can start with a headline, an empty line and one fact per line, with two spaces
-between the label and value. The runs list shows the headline. The loop and run details put
-those rows first in the facts table. Other summaries stay as written.
+A summary can have up to three parts with an empty line between them: a headline, a paragraph of
+findings, and one fact per line with two spaces between the label and value. Lists show the
+headline. The loop and run details show the findings under it and put the rows first in the facts
+table. Other summaries stay as written.
 
 A loop is **stale** when its last successful run (or, with none, its first record) is older
 than the allowance its records name; only the outcomes `changed` and `nothing` are successes.
@@ -45,8 +46,9 @@ report, a summary or a needs-you text, is a link that shows exactly where it goe
 | VictoriaLogs    | each loop's records, stream `{app="<app>",loop="<slug>"}` | `LOOPS_LOGS_URL`, `LOOPS_LOGS_APP` |
 | GitHub REST API | the catalogue: `loops/<slug>/prompt.md` in one repository | `LOOPS_REPO`, `LOOPS_GITHUB_TOKEN` |
 
-From each prompt file only the `Schedule:` line (a five-field cron line, UTC) and the
-`Purpose:` line are kept. The prompt itself is never stored or shown. The catalogue is
+From each prompt file only three lines are kept: `Name:`, the loop's name as people see it
+(without one, `disk-health` is shown as "Disk health"), `Schedule:` (a five-field cron line, UTC)
+and `Purpose:`. The prompt itself is never stored or shown. The catalogue is
 optional: a loop in neither still shows from its records. The token needs read access to the
 repository's contents and nothing else.
 
@@ -109,9 +111,11 @@ Send the new boolean and last revision to `PUT /api/v1/loops/{slug}/alerts`. A s
 write returns 409. The switch affects this loop across registered phones.
 
 A run that asks for a person sends one **Needs you** notification to registered phones,
-even when routine alerts are off. It shows the loop name and up to 500 characters of
+even when routine alerts are off. It shows the loop's name and up to 500 characters of
 `needs_human`. Tap it to open the run and read the full request. The same notification
-takes the place of the usual outcome. Summaries, reports and saved state stay out of alerts.
+takes the place of the usual alert, which has the loop's name, the run's headline and up to 240
+characters of its findings, with the outcome first when the run was partial or failed. The figures,
+the Report and the saved state stay out of alerts.
 
 The switch controls alerts for changes, partial runs and failures. A **Nothing to do**
 run stays in history and sends an alert only if it asks for a person.

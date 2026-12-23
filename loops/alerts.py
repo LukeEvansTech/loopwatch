@@ -106,13 +106,14 @@ def dispatch(db: DB, s: Settings, began: float) -> None:
     """Called under the read lock. A retry uses the same receipt, including after a restart."""
     _queue(db, began)
     for row in db.all(
-        "SELECT r.* FROM loop_runs r JOIN loop_deliveries d ON r.id=d.run_id"
+        "SELECT r.*, l.name loop_name FROM loop_runs r JOIN loop_deliveries d ON r.id=d.run_id"
+        " JOIN loops l ON l.slug=r.loop"
         " WHERE d.state IN ('pending','failed') ORDER BY r.finished, r.id"
     ):
         slug, run = row["loop"], row["run"]
         if not _claim(db, row):
             continue
-        title, body = view.alert_message(slug, row["outcome"], row["needs_human"])
+        title, body = view.alert_message(row)
         state = delivery.deliver(
             db,
             s.common,

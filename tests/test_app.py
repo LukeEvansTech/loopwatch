@@ -25,8 +25,8 @@ def test_needs_you_lists_each_loop_whose_newest_finish_asks(made):
     assert page.status_code == 200
     words = text(page)
     assert "Free space on sdd or approve a bigger disk." in words
-    assert 'href="/runs/2"' in page.text and "disk-health" in words
-    assert "mail-poll" not in words  # its failed run asked for nobody
+    assert 'href="/runs/2"' in page.text and "Disk health" in words
+    assert "Mail filing" not in words  # its failed run asked for nobody
     assert re.search(r'Needs you <b class="num">1</b>', page.text)  # the tab's count
 
 
@@ -49,7 +49,7 @@ def test_loops_show_state_summary_schedule_and_retired_ones_in_a_fold(made):
     assert "Watch disk space and SMART health." in words and "every 15 minutes" in words
     assert "sdd is at 91%: warned once." in words
     fold = page.text.index("<details")
-    assert page.text.index("feed-digest") > fold > page.text.index("mail-poll")
+    assert page.text.index("Feed digest") > fold > page.text.index("Mail filing")
     assert "5 loops" in words or re.search(r">5<", page.text)
 
 
@@ -73,7 +73,9 @@ def test_a_runs_page_shows_its_facts_state_rows_and_report(made):
     words = text(page)
     for piece in (
         "Changed",
+        "Disk health",
         "sdd is at 91%: warned once.",
+        "so it fills in nine days.",
         "4 min 30 s",
         "model-large",
         "Saved state",
@@ -295,7 +297,7 @@ def test_metrics_carry_the_last_good_read_and_the_loop_counts(made):
 def test_the_prompt_itself_is_never_stored(made):
     _, db, _ = made
     columns = {r["name"] for r in db.all("PRAGMA table_info(loops)")}
-    assert columns == {"slug", "first_seen", "retired_at", "purpose", "schedule", "listed"}
+    assert columns == {"slug", "first_seen", "retired_at", "purpose", "schedule", "listed", "name"}
 
 
 @pytest.mark.parametrize(
