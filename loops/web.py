@@ -385,4 +385,5 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
         items=ITEMS,
         noun="read",
         doing="Reading",
+        common=s.common,
     )
