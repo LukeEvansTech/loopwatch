@@ -82,6 +82,8 @@ def _upsert(c, loop: str, run: str, at: str, cols: dict, start: bool = False) ->
             if n in FINISH
         ]
     then = f"UPDATE SET {', '.join(sets)}" if sets else "NOTHING"
+    if "finished" in cols:  # a finish can be sent twice, and the log store answers in no set order
+        then += " WHERE excluded.finished >= loop_runs.finished"
     into = ["loop", "run", "at", *names]  # column names from this module, never from a record
     c.execute(
         f"INSERT INTO loop_runs ({', '.join(into)}) VALUES ({', '.join('?' * len(into))})"  # nosec B608
