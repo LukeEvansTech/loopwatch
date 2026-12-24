@@ -285,14 +285,25 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     def loops_json() -> dict:
         return view.loops(db, view.now(), tz, s.repo)
 
+    def marked(text: str | None) -> str | None:
+        """The text with its visible addresses marked by FieldKit, or None when it has none."""
+        linked = str(markdown.linked(text))
+        return "<br>".join(linked.splitlines()) if "<a " in linked else None
+
     def detail(item: dict) -> dict:
-        """The phone draws the update and the app's facts in the same table."""
+        """The phone draws the update and the app's facts in the same table. What the loop wrote
+        also goes marked where it holds an address; the original stays for older phones."""
+        for line in item["progress"]:
+            if html := marked(line["value"]):
+                line["html"] = html
         item["lines"] = item.pop("progress") + item["lines"]
-        # Only FieldKit marks addresses. Keep the original for older phones and plain requests.
-        if item["needs_human"]:
-            linked = str(markdown.linked(item["needs_human"]))
-            if "<a " in linked:
-                item["needs_html"] = "<br>".join(linked.splitlines())
+        for key, name in (
+            ("summary", "summary_html"),
+            ("findings", "findings_html"),
+            ("needs_human", "needs_html"),
+        ):
+            if html := marked(item[key]):
+                item[name] = html
         return item
 
     def run_page(request: Request, slug: str, kind: str, q: str) -> dict:
