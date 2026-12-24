@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from loops import status
+from loops import status, view
 from loops.status import Facts
 
 NOW = status.moment("2026-01-02T12:00:00Z")
@@ -74,3 +74,19 @@ def test_a_start_with_no_finish_is_running_until_its_allowance_passes():
 
 def test_a_loop_with_no_record_is_new_not_stale():
     assert status.state(Facts(), NOW) == "new"
+
+
+def test_a_loops_facts_are_read_from_its_newest_rows(made):
+    """Runs are kept for good, so none of the five may read or sort them all."""
+    _, db, _ = made
+    plans = []
+
+    class Explain:
+        def one(self, sql, *args):
+            plans.append(" ".join(r["detail"] for r in db.all(f"EXPLAIN QUERY PLAN {sql}", *args)))
+            return db.one(sql, *args)
+
+    view.facts(Explain(), db.one("SELECT * FROM loops LIMIT 1"))
+    assert len(plans) == 5
+    for plan in plans:
+        assert "USING" in plan and "INDEX" in plan and "TEMP B-TREE" not in plan, plan
