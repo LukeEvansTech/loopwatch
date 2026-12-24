@@ -262,11 +262,12 @@ def run_detail(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
 
 
 def facts(db: DB, loop: Any) -> tuple[status.Facts, Any, Any]:
-    """What the freshness rule reads for one loop, with its newest finish and newest run.
-    shortcut: five small queries a loop; fold them into one when loops number in the hundreds."""
+    """What the freshness rule reads for one loop, with its newest finish and newest run. Each
+    query reads from the newest row back through an index, however many runs a loop has."""
     slug = loop["slug"]
     ok = db.one(
-        "SELECT MAX(finished) t FROM loop_runs WHERE loop = ? AND outcome IN ('changed', 'nothing')",
+        "SELECT finished t FROM loop_runs WHERE loop = ? AND outcome IN ('changed', 'nothing')"
+        " ORDER BY finished DESC LIMIT 1",
         slug,
     )
     start = db.one("SELECT MAX(started) t FROM loop_runs WHERE loop = ?", slug)

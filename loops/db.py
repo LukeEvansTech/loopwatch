@@ -44,6 +44,10 @@ CREATE TABLE IF NOT EXISTS loop_runs (
 );
 CREATE INDEX IF NOT EXISTS loop_runs_at ON loop_runs (at);
 CREATE INDEX IF NOT EXISTS loop_runs_loop ON loop_runs (loop, at);
+-- Runs are kept for good: with these, each read of view.facts() ends at a loop's newest rows.
+CREATE INDEX IF NOT EXISTS loop_runs_started ON loop_runs (loop, started);
+CREATE INDEX IF NOT EXISTS loop_runs_finished ON loop_runs (loop, finished);
+CREATE INDEX IF NOT EXISTS loop_runs_age ON loop_runs (loop, MAX(started, finished)) WHERE max_age_s > 0;
 -- One row per loop ever seen, in a record or in the catalogue. purpose and schedule come from
 -- the catalogue; listed is 0 once the catalogue no longer has it. name (added in migrate) is what
 -- people see: the catalogue's, else the slug in words. It stays when the loop leaves the catalogue.
