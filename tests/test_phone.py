@@ -248,6 +248,27 @@ def test_needs_links_match_the_page_on_both_details_and_mailed_runs(made):
     assert "needs_html" not in loop["runs"]["items"][0]
 
 
+def test_a_summarys_links_match_the_page(made):
+    client, db, _ = made
+    address = "https://shop.example/item/1"
+    summary = f"Sale at {address}\n\nBack <soon>: {address}.\n\nPrice  £10\nWhere  {address}"
+    db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", summary)
+    run = client.get("/api/v1/runs/2").json()
+    loop = client.get("/api/v1/loops/disk-health").json()
+    page = client.get("/runs/2").text
+    for item in (run, loop["loop"]):
+        assert (
+            item["summary"] == f"Sale at {address}"
+            and item["findings"] == f"Back <soon>: {address}."
+        )
+        price, where = item["lines"][:2]
+        assert price == {"label": "Price", "value": "£10"} and where["value"] == address
+        assert item["findings_html"].startswith("Back &lt;soon&gt;: <a ")
+        for html in (item["summary_html"], item["findings_html"], where["html"]):
+            assert html.count("<a ") == 1 and html in page
+    assert "summary_html" not in loop["runs"]["items"][0]
+
+
 def test_request_markup_cannot_supply_a_link_label(made):
     client, db, _ = made
     request = '<a href="https://other.example">Buy</a> [Pay](https://shop.example)'
@@ -272,3 +293,5 @@ def test_unlinked_requests_stay_plain(made, request_text):
     db.run("UPDATE loop_runs SET needs_human = ? WHERE id = 2", request_text)
     run = client.get("/api/v1/runs/2").json()
     assert run["needs_human"] == request_text and "needs_html" not in run
+    db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", request_text)
+    assert "summary_html" not in client.get("/api/v1/runs/2").json()
