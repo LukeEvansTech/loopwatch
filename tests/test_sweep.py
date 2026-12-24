@@ -294,6 +294,11 @@ def test_the_log_store_is_asked_with_a_form_post_and_a_broken_answer_raises(monk
         "https://logs.example.test/select/logsql/query",
     )
     assert sent["form"] == {"query": '_time:300s {app="loops"}'}
+    # The store leaves these unescaped, and str.splitlines would end a line at each.
+    text = "one\u2028two\u2029three\u0085four"
+    record = {"_time": "2026-01-02T06:00:00Z", "report": text}
+    sent["body"] = json.dumps(record, ensure_ascii=False).encode() + b"\n"
+    assert logs.records("https://logs.example.test", "loops", 300) == [record]
     sent["body"] = b""
     assert not logs.records("https://logs.example.test", "loops", 300)
     for broken in (b'{"error":"cut off"}', b"<html>sign in</html>", b'["x"]'):

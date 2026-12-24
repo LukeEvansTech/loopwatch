@@ -21,7 +21,8 @@ def records(base: str, app: str, seconds: int) -> list[dict]:
         max_bytes=MAX_BYTES,
     )
     out = []
-    for line in r.body.decode("utf-8").splitlines():
+    # Not splitlines(): it also ends a line at U+2028 and others, which JSON text may hold as they are.
+    for line in r.body.decode("utf-8").split("\n"):
         if not line.strip():
             continue
         rec = json.loads(line)
