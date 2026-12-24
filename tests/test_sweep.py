@@ -80,6 +80,19 @@ def test_the_order_records_arrive_in_does_not_matter(env, tmp_path):
     assert dump(other)[9:] == dump(db)[9:]
 
 
+def test_the_newest_finish_of_a_run_wins_in_any_order(env):
+    """A finish whose delivery could not be confirmed is sent again for the same run."""
+    _, db, _ = env
+    first, again = (
+        data.finish("disk-health", "91-3", f"2026-01-02T06:0{n}:00Z", outcome, outcome, 86400, 1)
+        for n, outcome in enumerate(["failed", "changed"])
+    )
+    for records in ([first, again], [again, first]):  # the log store answers in no set order
+        sweep.store(db, records)
+        row = run_of(db, "91-3")
+        assert (row["outcome"], row["finished"]) == ("changed", "2026-01-02T06:01:00Z")
+
+
 def test_a_missed_time_is_a_row_of_its_own_and_a_retire_marks_the_loop(env):
     _, db, _ = env
     sweep.store(db, data.RECORDS)
