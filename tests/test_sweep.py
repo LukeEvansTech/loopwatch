@@ -396,10 +396,30 @@ def test_the_log_store_is_asked_with_a_form_post_and_a_broken_answer_raises(monk
     assert logs.records("https://logs.example.test", "loops", 300) == [record]
     sent["body"] = b""
     assert not logs.records("https://logs.example.test", "loops", 300)
-    for broken in (b'{"error":"cut off"}', b"<html>sign in</html>", b'["x"]'):
+    cut_off = b'{"_time":"2026-01-02T06:00:00Z","report":"done \xc3'  # ends inside a character
+    for broken in (b'{"error":"cut off"}', b"<html>sign in</html>", b'["x"]', cut_off):
         sent["body"] = broken
         with pytest.raises(ValueError):
             logs.records("https://logs.example.test", "loops", 300)
+
+
+def test_an_answer_is_read_with_replaced_bytes_and_all_its_records_are_stored(
+    settings, monkeypatch
+):
+    db = open_db(settings().common.db_path)
+    first, second, third = (
+        data.finish("disk-health", f"92-{n}", "2026-01-02T06:00:00Z", "changed", text, 86400, 1)
+        for n, text in enumerate(["One.", "Two: ?.", "Three."])
+    )
+    lines = [json.dumps(rec).encode() for rec in (first, second, third)]
+    lines[1] = lines[1].replace(b"Two: ?.", b"Two: \xff.")
+    answer = net.Response(200, {}, b"\n".join(lines) + b"\n", 0, 1, 0.0)
+    monkeypatch.setattr(logs.net, "request", lambda *_args, **_kw: answer)
+    records = logs.records("https://logs.example.test", "loops", 300)
+    assert records == [first, {**second, "_msg": "Two: \ufffd."}, third]
+    assert sweep.store(db, records) == (3, 0)
+    rows = db.all("SELECT summary FROM loop_runs ORDER BY run")
+    assert [r["summary"] for r in rows] == ["One.", "Two: \ufffd.", "Three."]
 
 
 def test_settings_that_would_be_written_into_a_query_or_a_link_are_checked(settings):
