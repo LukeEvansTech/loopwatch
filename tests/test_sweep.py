@@ -396,7 +396,7 @@ def test_the_log_store_is_asked_with_a_form_post_and_a_broken_answer_raises(monk
     assert logs.records("https://logs.example.test", "loops", 300) == [record]
     sent["body"] = b""
     assert not logs.records("https://logs.example.test", "loops", 300)
-    cut_off = b'{"_time":"2026-01-02T06:00:00Z","report":"caf\xc3'  # ends inside a character
+    cut_off = b'{"_time":"2026-01-02T06:00:00Z","report":"done \xc3'  # ends inside a character
     for broken in (b'{"error":"cut off"}', b"<html>sign in</html>", b'["x"]', cut_off):
         sent["body"] = broken
         with pytest.raises(ValueError):
