@@ -17,7 +17,8 @@ def test_stamps_are_utc_whole_seconds():
     assert status.stamp("2026-01-02T06:04:31.123456789Z") == "2026-01-02T06:04:31Z"
     assert status.stamp("2026-01-02T07:04:31+01:00") == "2026-01-02T06:04:31Z"
     assert status.stamp("2026-01-02 06:04:31") == "2026-01-02T06:04:31Z"
-    for bad in ("", "soon", None, 5, "2026-13-40T00:00:00Z"):
+    outside = ("0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-01:00")  # once in UTC
+    for bad in ("", "soon", None, 5, "2026-13-40T00:00:00Z", *outside):
         assert status.stamp(bad) == ""
 
 

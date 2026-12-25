@@ -124,6 +124,88 @@ def test_records_not_in_the_agreed_shape_are_skipped_and_counted(env):
     assert db.one("SELECT COUNT(*) n FROM loop_runs")["n"] == 0
 
 
+def missed(**more):
+    rec = {"_time": "2026-01-02T07:10:00Z", "loop": "cert-watch", "event": "missed"}
+    return {**rec, **more}
+
+
+@pytest.mark.parametrize(
+    "odd",
+    [
+        # A lone surrogate is a character SQLite cannot store.
+        data.finish("mail-poll", "9-3", "2026-01-02T10:01:00Z", "changed", "\ud800", 2400, 60),
+        missed(due="0001-01-01T00:00:00Z"),
+        missed(due="9999-12-31T23:59:59Z"),
+        missed(_time="0001-01-01T00:00:00+14:00"),
+    ],
+)
+def test_a_record_that_cannot_be_stored_is_skipped_and_the_read_goes_on(env, monkeypatch, odd):
+    s, db, state = env
+    monkeypatch.setattr(sweep.time, "time", lambda: 1_800_000_000.0)
+    sent = []
+    monkeypatch.setattr(sweep.alerts, "dispatch", lambda *args: sent.append(args[2]))
+    good = data.finish(
+        "disk-health", "9-4", "2026-01-02T10:02:00Z", "changed", "Stored.", 86400, 60
+    )
+    state["records"] = [odd, good]
+    run_id = sweep.run(db, s)
+    rows = db.all("SELECT loop, run, summary FROM loop_runs")
+    assert [tuple(r) for r in rows] == [("disk-health", "9-4", "Stored.")]
+    assert db.get("logs_read_at", 0) == 1_800_000_000.0 and sent == [1_800_000_000.0]
+    source = db.one(
+        "SELECT count, error, partial FROM run_sources WHERE run_id = ? AND name = ?",
+        run_id,
+        sweep.RECORDS,
+    )
+    assert (source["count"], source["error"], bool(source["partial"])) == (1, None, True)
+
+
+def test_a_record_that_fails_part_way_leaves_nothing_behind(env):
+    _, db, _ = env
+    odd = {"_time": "2026-01-02T10:00:00Z", "loop": "new-loop", "event": "report", "run": "1"}
+    assert sweep.store(db, [{**odd, "report": "\ud800"}]) == (0, 1)
+    assert not db.all("SELECT 1 FROM loops") and not db.all("SELECT 1 FROM loop_runs")
+
+
+def test_a_read_is_stored_whole_or_not_at_all(env, monkeypatch):
+    """A fault of the app's own is not a bad record: it undoes the records before it too."""
+    _, db, _ = env
+    good = data.start("mail-poll", "9-5", "2026-01-02T10:00:00Z", 900, 2400)
+    upsert = sweep._upsert  # pylint: disable=protected-access
+
+    def fails(c, loop, run, *args, **kw):
+        if run == "9-6":
+            raise RuntimeError("stop")
+        upsert(c, loop, run, *args, **kw)
+
+    monkeypatch.setattr(sweep, "_upsert", fails)
+    with pytest.raises(RuntimeError):
+        sweep.store(db, [good, {**good, "run": "9-6"}])
+    assert not db.all("SELECT 1 FROM loop_runs")
+
+
+def test_a_number_of_seconds_past_ten_years_counts_as_none(env):
+    _, db, _ = env
+    most = 10 * 365 * 86400
+    for n, (sent, kept) in enumerate([(most, most), (most + 1, 0), (2**63, 0), (-5, 0)]):
+        rec = data.finish("mail-poll", f"8-{n}", "2026-01-02T10:01:00Z", "changed", "x", sent, sent)
+        assert sweep.store(db, [rec]) == (1, 0)
+        row = run_of(db, f"8-{n}")
+        assert (row["max_age_s"], row["duration_s"]) == (kept, kept)
+
+
+def test_a_missed_time_is_kept_up_to_a_day_after_its_record(env):
+    _, db, _ = env
+    dues = ["2026-01-02T07:00:00Z", "2026-01-03T07:10:00Z", "2026-01-03T07:10:01Z", "soon"]
+    assert sweep.store(db, [missed(due=due) for due in dues]) == (3, 1)
+    # A due time that cannot be read is still the record's own time.
+    assert [r["at"] for r in db.all("SELECT at FROM loop_runs ORDER BY at")] == [
+        "2026-01-02T07:00:00Z",
+        "2026-01-02T07:10:00Z",
+        "2026-01-03T07:10:00Z",
+    ]
+
+
 def test_a_finish_never_blanks_what_its_start_stored(env):
     _, db, _ = env
     sweep.store(db, [data.start("mail-poll", "9-1", "2026-01-02T10:00:00Z", 900, 2400, "inbox")])

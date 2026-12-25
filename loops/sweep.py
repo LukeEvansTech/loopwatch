@@ -7,7 +7,9 @@ stored before stays as it was.
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
+import sqlite3
 import time
 from typing import Callable
 
@@ -16,7 +18,7 @@ from fieldkit.db import DB
 
 from . import alerts, catalogue, logs, prices
 from .config import Settings
-from .status import stamp
+from .status import moment, stamp
 
 log = logging.getLogger(__name__)
 RECORDS, CATALOGUE = "loop records", "catalogue"
@@ -48,6 +50,8 @@ FINISH = (
     "duration_s",
 )
 NUMBERS = ("max_age_s", "every_s", "duration_s")
+SECONDS_MAX = 10 * 365 * 86400  # ten years; a longer time is not one a loop means
+EARLIEST = dt.datetime(2000, 1, 1, tzinfo=dt.timezone.utc)
 
 
 def _why(e: Exception) -> str:
@@ -61,9 +65,10 @@ def _value(rec: dict, name: str) -> str | int:
         return raw[:TEXT_MAX].strip()
     if name in NUMBERS:
         try:
-            return max(0, int(str(raw)))
+            seconds = int(str(raw))
         except ValueError:
             return 0
+        return seconds if 0 < seconds <= SECONDS_MAX else 0
     return raw[:TEXT_MAX] if isinstance(raw, str) else ""
 
 
@@ -92,50 +97,77 @@ def _upsert(c, loop: str, run: str, at: str, cols: dict, start: bool = False) ->
     )
 
 
+def _due_in_range(due: str, at: str) -> bool:
+    """Whether a missed run's due time is one to keep: from 2000 to a day after its record."""
+    when, sent = moment(due), moment(at)
+    if when is None or sent is None:
+        return False
+    return EARLIEST <= when <= sent + dt.timedelta(days=1)
+
+
 def store(db: DB, records: list[dict]) -> tuple[int, int]:
-    """Store records; (how many were stored, how many were not in the agreed shape). Storing
-    the same record again changes nothing: a row is keyed on its loop and run, and each kind
-    of record writes only its own columns."""
+    """Store records; (how many were stored, how many were skipped: not in the agreed shape, or
+    not storable). Storing the same record again changes nothing: a row is keyed on its loop and
+    run, and each kind of record writes only its own columns."""
     stored = skipped = 0
     with db.tx() as c:
+        c.execute("BEGIN")  # else each record's savepoint would commit by itself
         for rec in records:
-            loop, event, at = rec.get("loop"), rec.get("event"), stamp(rec.get("_time"))
-            run = rec.get("run")
-            if not (isinstance(loop, str) and catalogue.SLUG.fullmatch(loop) and at):
-                skipped += 1
-                continue
-            c.execute(
-                "INSERT INTO loops (slug, name, first_seen) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE"
-                " SET first_seen = excluded.first_seen"
-                " WHERE loops.first_seen = '' OR excluded.first_seen < loops.first_seen",
-                (loop, catalogue.spoken(loop), at),
-            )
-            if event == "retire":
-                c.execute(
-                    "UPDATE loops SET retired_at = ? WHERE slug = ? AND retired_at < ?",
-                    (at, loop, at),
-                )
-            elif event == "missed":
-                due = stamp(rec.get("due")) or at
-                _upsert(c, loop, f"missed-{due}", due, {"missed": 1})
-            elif event == "prices":
-                if not prices.store(c, loop, rec):
-                    skipped += 1
-                    continue
-            elif event not in ("start", "finish", "report") or not (isinstance(run, str) and run):
-                skipped += 1
-                continue
-            elif event == "start":
-                cols = {"started": at, **{n: _value(rec, n) for n in START}}
-                _upsert(c, loop, run[:80], at, cols, start=True)
-            elif event == "finish":
-                cols = {"finished": at, "summary": _value(rec, "_msg")}
-                _upsert(c, loop, run[:80], at, {**cols, **{n: _value(rec, n) for n in FINISH}})
+            if _store_one(c, rec):
+                stored += 1
             else:
-                text = rec.get("report")
-                _upsert(c, loop, run[:80], at, {"report": str(text or "")[:REPORT_MAX]})
-            stored += 1
+                skipped += 1
     return stored, skipped
+
+
+def _store_one(c: sqlite3.Connection, rec: dict) -> bool:
+    """Keep one record, or none of it: one that cannot be stored must not stop the others."""
+    c.execute("SAVEPOINT record")
+    try:
+        return _store(c, rec)
+    except (ValueError, OverflowError, RecursionError):
+        c.execute("ROLLBACK TO record")
+        return False
+    finally:
+        c.execute("RELEASE record")
+
+
+def _store(c: sqlite3.Connection, rec: dict) -> bool:
+    """Store one record. False when it is not in the agreed shape."""
+    loop, event, at = rec.get("loop"), rec.get("event"), stamp(rec.get("_time"))
+    run = rec.get("run")
+    if not (isinstance(loop, str) and catalogue.SLUG.fullmatch(loop) and at):
+        return False
+    c.execute(
+        "INSERT INTO loops (slug, name, first_seen) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE"
+        " SET first_seen = excluded.first_seen"
+        " WHERE loops.first_seen = '' OR excluded.first_seen < loops.first_seen",
+        (loop, catalogue.spoken(loop), at),
+    )
+    if event == "retire":
+        c.execute(
+            "UPDATE loops SET retired_at = ? WHERE slug = ? AND retired_at < ?",
+            (at, loop, at),
+        )
+    elif event == "missed":
+        due = stamp(rec.get("due")) or at
+        if not _due_in_range(due, at):
+            return False
+        _upsert(c, loop, f"missed-{due}", due, {"missed": 1})
+    elif event == "prices":
+        return prices.store(c, loop, rec)
+    elif event not in ("start", "finish", "report") or not (isinstance(run, str) and run):
+        return False
+    elif event == "start":
+        cols = {"started": at, **{n: _value(rec, n) for n in START}}
+        _upsert(c, loop, run[:80], at, cols, start=True)
+    elif event == "finish":
+        cols = {"finished": at, "summary": _value(rec, "_msg")}
+        _upsert(c, loop, run[:80], at, {**cols, **{n: _value(rec, n) for n in FINISH}})
+    else:
+        text = rec.get("report")
+        _upsert(c, loop, run[:80], at, {"report": str(text or "")[:REPORT_MAX]})
+    return True
 
 
 def read_logs(db: DB, s: Settings) -> tuple[int, bool]:

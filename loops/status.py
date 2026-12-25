@@ -22,11 +22,11 @@ def stamp(text: object) -> str:
     try:
         # Fractions go first: the log store writes up to nine digits of them.
         at = dt.datetime.fromisoformat(re.sub(r"\.\d+", "", text.strip()).replace("Z", "+00:00"))
-    except ValueError:
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=dt.timezone.utc)
+        return at.astimezone(dt.timezone.utc).strftime(FORMAT)
+    except (ValueError, OverflowError):  # OverflowError: in UTC it is outside the calendar
         return ""
-    if at.tzinfo is None:
-        at = at.replace(tzinfo=dt.timezone.utc)
-    return at.astimezone(dt.timezone.utc).strftime(FORMAT)
 
 
 def moment(text: str) -> dt.datetime | None:
