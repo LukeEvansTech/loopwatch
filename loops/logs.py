@@ -22,7 +22,8 @@ def records(base: str, app: str, seconds: int) -> list[dict]:
     )
     out = []
     # Not splitlines(): it also ends a line at U+2028 and others, which JSON text may hold as they are.
-    for line in r.body.decode("utf-8").split("\n"):
+    # What is not UTF-8 is read as U+FFFD, as the catalogue does.
+    for line in r.body.decode("utf-8", "replace").split("\n"):
         if not line.strip():
             continue
         rec = json.loads(line)
