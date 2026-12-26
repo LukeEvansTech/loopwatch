@@ -16,7 +16,7 @@
 {{ m.runs_table(runs["items"]) }}
 {{ fkp.pager(pg, "/runs", query, "runs") }}
 {% elif query %}
-{{ fkp.empty(empty[0], empty[1], "Show all", "/runs") }}
+{{ fkp.empty(empty[0], empty[1], show_all_label, "/runs") }}
 {% else %}
 {{ fkp.empty(empty[0], empty[1]) }}
 {% endif %}

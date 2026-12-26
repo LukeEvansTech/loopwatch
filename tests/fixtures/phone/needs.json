@@ -36,5 +36,14 @@
     }
   ],
   "empty_title": "Nothing needs you",
-  "empty_text": "No loop's last run asked for a person."
+  "empty_text": "No loop's last run asked for a person.",
+  "coverage": {
+    "title": "Loop records are up to date",
+    "tone": "ok",
+    "text": null,
+    "last_success_at": "2026-01-02T11:55:02Z",
+    "action": "Open Loops",
+    "path": "/loops"
+  },
+  "refresh_after_seconds": 5
 }

@@ -295,3 +295,15 @@ def test_unlinked_requests_stay_plain(made, request_text):
     assert run["needs_human"] == request_text and "needs_html" not in run
     db.run("UPDATE loop_runs SET summary = ? WHERE id = 2", request_text)
     assert "summary_html" not in client.get("/api/v1/runs/2").json()
+
+
+def test_questions_are_read_before_findings_on_run_and_loop(made):
+    app, db, _ = made
+    db.run(
+        "UPDATE loop_runs SET summary = ?, needs_human = ? WHERE id = 2",
+        "Full disk\n\nA longer finding.",
+        "Move the files?",
+    )
+    for path in ("/runs/2", "/loops/disk-health"):
+        page = app.get(path).text
+        assert page.index("Move the files?") < page.index("A longer finding.")

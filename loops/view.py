@@ -54,6 +54,7 @@ MISSED = "No run started at the time one was due."
 NEEDS_TITLE = "Needs you"
 NEEDS_EMPTY = ("Nothing needs you", "No loop's last run asked for a person.")
 OPEN_RUN = "Open the run"
+SHOW_ALL = "Show all"
 
 
 def alert_choice(enabled: bool, revision: int) -> dict[str, Any]:
@@ -253,6 +254,7 @@ def run_detail(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
     return {
         **_detail(item, facts),
         "finished_at": _iso(row["finished"]),
+        "open_loop_label": "Open loop",
         "needs_title": NEEDS_TITLE,
         "state_title": STATE_TITLE,
         "state_rows": state_rows(row["state"]),
@@ -382,6 +384,46 @@ def needs(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
         "empty_title": NEEDS_EMPTY[0],
         "empty_text": NEEDS_EMPTY[1],
     }
+
+
+def checked(answer: dict[str, Any], last: float, state: str, running: bool) -> dict[str, Any]:
+    """Only a recent read of the log store can establish a quiet day."""
+    if state == "healthy":
+        empty = not (answer.get("items") or answer.get("attention") or answer.get("updates"))
+        check = api.coverage(
+            answer["empty_title"] if empty else "Loop records are up to date",
+            tone="ok",
+            text=answer["empty_text"] if empty else None,
+            last_success=last,
+            action=("Open Loops", "/loops"),
+        )
+    else:
+        title, text = {
+            "waiting": ("Waiting for the first read", "Loop records have not been read yet."),
+            "reading": ("Reading loop records", "The latest read is still in progress."),
+            "failed": ("The last read failed", "Some loop records may be missing."),
+            "partial": ("The last read was incomplete", "Some loop records may be missing."),
+            "overdue": ("A read is overdue", "New requests and updates may not be here yet."),
+            "no-loops": LOOPS_EMPTY,
+        }[state]
+        if running and state != "reading":
+            text = "Reading again now. " + text
+        check = api.coverage(
+            title,
+            tone=(
+                "bad"
+                if state == "failed"
+                else "warn" if state in ("partial", "overdue") else "plain"
+            ),
+            text=text,
+            last_success=last,
+            action=("Open Reads", "/reads"),
+        )
+        # Older apps still read these words when the list is empty.
+        answer.update(empty_title=title, empty_text=text)
+        if answer.get("count") == 0:
+            answer["count_text"] = title
+    return {**answer, "coverage": check}
 
 
 def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, state: str):

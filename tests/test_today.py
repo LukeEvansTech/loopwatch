@@ -2,6 +2,7 @@
 
 import datetime as dt
 
+from fieldkit import runs
 from loops import status, sweep, view
 from loops.db import open_db
 
@@ -131,3 +132,96 @@ def test_resolving_a_request_keeps_the_news_but_not_the_request(made):
     assert [(i["run_id"], i["summary"]) for i in answer["updates"]] == [
         (2, "sdd is at 91%: warned once.")
     ]
+
+
+def test_source_coverage_keeps_quiet_lists_honest(made):
+    client, db, _ = made
+    db.run("DELETE FROM loop_runs")
+    db.run("DELETE FROM loops")
+    assert client.get("/api/v1/today").json()["coverage"]["title"] == "No loops yet"
+    sweep.store(db, [data.finish("daily", "1", data.NOW, "nothing", "Quiet", 86400, 10)])
+
+    def checks():
+        today, needs = [client.get(f"/api/v1/{name}").json() for name in ("today", "needs")]
+        for page in (today, needs):
+            assert page["coverage"]["title"] == page["empty_title"]
+            assert page["coverage"]["text"] == page["empty_text"]
+        assert needs["coverage"]["title"] in client.get("/").text
+        return today["coverage"], needs["coverage"]
+
+    today, needs = checks()
+    assert today["tone"] == needs["tone"] == "ok"
+    assert today["title"] == "All caught up" and needs["title"] == "Nothing needs you"
+    assert today["last_success_at"] == "2026-01-02T11:55:02Z"
+    db.run("UPDATE runs SET finished = '2026-01-02 11:48:00'")
+    assert all("overdue" in check["title"] for check in checks())
+    db.run(
+        "INSERT INTO runs (id, started, finished, status, trigger) VALUES "
+        "(2, '2026-01-02 11:55:00', '2026-01-02 11:55:30', 'failed', 'schedule')"
+    )
+    for check in checks():
+        assert check["tone"] == "bad" and check["path"] == "/reads"
+        assert check["last_success_at"] == "2026-01-02T11:48:00Z"
+    db.run("DELETE FROM runs")
+    db.run("DELETE FROM loop_runs")
+    db.run("DELETE FROM loops")
+    for check in checks():
+        assert check["title"] == "Waiting for the first read"
+        assert check["tone"] == "plain" and check["last_success_at"] is None
+
+
+def test_failed_source_keeps_existing_requests_and_warns_above_them(made):
+    client, db, _ = made
+    db.run("UPDATE run_sources SET error = 'offline' WHERE name = 'loop records'")
+    needs = client.get("/api/v1/needs").json()
+    assert needs["coverage"]["tone"] == "bad" and needs["items"]
+    page = client.get("/").text
+    assert page.index(needs["coverage"]["title"]) < page.index("Free space on sdd")
+
+
+def test_refresh_allows_time_for_ingestion_and_rechecks_while_reading(made, monkeypatch):
+    client, db, _ = made
+    for seconds, delay in ((-1, 6), (0, 5), (2, 3), (6, 299)):
+        at = status.moment(data.NOW) + dt.timedelta(seconds=seconds)
+        monkeypatch.setattr(view, "now", lambda at=at: at)
+        for path in ("today", "needs", "loops"):
+            assert client.get("/api/v1/" + path).json()["refresh_after_seconds"] == delay
+    db.run("UPDATE runs SET finished='2026-01-02 12:00:03', status='partial'")
+    assert client.get("/api/v1/today").json()["coverage"]["tone"] == "warn"
+    with runs.only(db):
+        runs.start(db)
+        for previous, tone in (("success", "plain"), ("partial", "warn"), ("failed", "bad")):
+            db.run("UPDATE runs SET status = ? WHERE id = 1", previous)
+            answer = client.get("/api/v1/today").json()
+            assert answer["refresh_after_seconds"] == 5
+            assert answer["coverage"]["tone"] == tone
+            if previous != "success":
+                assert "Reading again" in answer["coverage"]["text"]
+        db.run("UPDATE runs SET status='success', finished='2026-01-02 11:00:03' WHERE id=1")
+        assert "overdue" in client.get("/api/v1/needs").json()["coverage"]["title"]
+
+
+def test_read_finishing_between_ledger_and_lock_is_not_a_failure(made, monkeypatch):
+    client, db, _ = made
+    for locked in (True, False):
+        db.run("UPDATE runs SET status = 'running'")
+
+        def finished(_db, busy=locked):
+            db.run("UPDATE runs SET status = 'success'")
+            return busy
+
+        monkeypatch.setattr(runs, "busy", finished)
+        assert client.get("/api/v1/needs").json()["coverage"]["tone"] == "ok"
+
+
+def test_an_active_read_accounts_for_its_slot_but_not_the_previous_one(made, monkeypatch):
+    client, db, _ = made
+    at = status.moment(data.NOW) + dt.timedelta(seconds=6)
+    monkeypatch.setattr(view, "now", lambda: at)
+    with runs.only(db):
+        runs.start(db)
+        db.run("UPDATE runs SET started='2026-01-02 12:00:00' WHERE id=2")
+        answer = client.get("/api/v1/needs").json()
+        assert answer["coverage"]["tone"] == "plain" and answer["refresh_after_seconds"] == 5
+        db.run("UPDATE runs SET finished='2026-01-02 11:54:59' WHERE id=1")
+        assert "overdue" in client.get("/api/v1/needs").json()["coverage"]["title"]
