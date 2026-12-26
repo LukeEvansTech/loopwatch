@@ -6,6 +6,8 @@ the database."""
 
 from __future__ import annotations
 
+import datetime as dt
+import math
 import threading
 from pathlib import Path
 from typing import Any
@@ -51,36 +53,53 @@ def next_read(s: Settings):
     return scheduler.next_time(s.schedule, s.common.timezone)
 
 
-def _refresh_after(s: Settings, at) -> int:
-    """How long the phone may show this answer before the next scheduled read."""
-    due = scheduler.next_time(s.schedule, s.common.timezone, at)
-    return max(1, int(due.timestamp() - at.timestamp()))
+# Do not expire the index exactly as a read starts. Check again promptly if it is still running.
+READ_GRACE = dt.timedelta(seconds=5)
+
+
+def _refresh_after(s: Settings, at: dt.datetime, running: bool) -> int:
+    if running:
+        return 5
+    due = scheduler.next_time(s.schedule, s.common.timezone, at - READ_GRACE)
+    return max(1, math.ceil((due.astimezone(dt.timezone.utc) + READ_GRACE - at).total_seconds()))
+
+
+def _recent(db: DB):
+    """A check on the lock can outlive a read. Recheck the row before calling it interrupted."""
+    query = f"SELECT status, ({sweep.DELIVERED}) AS delivered FROM runs ORDER BY id DESC LIMIT 2"
+    recent = db.all(query)
+    if recent and recent[0]["status"] == "running":
+        if runs.busy(db):
+            return True, next(iter(recent[1:]), None)
+        recent = db.all(query)
+    return False, next(iter(recent), None)
 
 
 def _overview(db: DB, s: Settings, *, today: bool = False) -> dict:
     """Read the ledger before the lists so a new success cannot certify an older snapshot."""
     at = view.now()
     tz = s.common.timezone
+    running, latest = _recent(db)
     last = runs.last_success(db, sweep.DELIVERED)
-    latest = db.one(
-        f"SELECT status, ({sweep.DELIVERED}) AS delivered FROM runs ORDER BY id DESC LIMIT 1"
-    )
-    if latest and latest["status"] == "running" and runs.busy(db):
-        state = "reading"
-    elif latest and not latest["delivered"]:
+    if latest and not latest["delivered"]:
         state = "failed"
     elif not last:
-        state = "waiting"
-    elif scheduler.missed(s.schedule, tz, last, at):
+        state = "reading" if running else "waiting"
+    elif scheduler.missed(s.schedule, tz, last, at - READ_GRACE):
         state = "overdue"
     elif latest and latest["status"] == "partial":
         state = "partial"
+    elif running:
+        state = "reading"
     elif not db.one("SELECT 1 FROM loops LIMIT 1"):
         state = "no-loops"
     else:
         state = "healthy"
     answer = view.today(db, at, tz) if today else view.needs(db, at, tz, s.repo)
-    return {**view.checked(answer, last, state), "refresh_after_seconds": _refresh_after(s, at)}
+    return {
+        **view.checked(answer, last, state, running),
+        "refresh_after_seconds": _refresh_after(s, at, running),
+    }
 
 
 def create_app(  # pylint: disable=too-many-locals,too-many-statements
@@ -317,11 +336,12 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
     @app.get("/api/v1/loops")
     def loops_json() -> dict:
         at = view.now()
+        running, _ = _recent(db)
         read = runs.last_success(db, sweep.DELIVERED)
         return {
             **view.loops(db, at, tz, s.repo),
             "last_success_at": api.iso(read),
-            "refresh_after_seconds": _refresh_after(s, at),
+            "refresh_after_seconds": _refresh_after(s, at, running),
         }
 
     def marked(text: str | None) -> str | None:

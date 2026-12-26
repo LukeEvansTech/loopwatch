@@ -2,6 +2,7 @@
 
 import datetime as dt
 
+from fieldkit import runs
 from loops import status, sweep, view
 from loops.db import open_db
 
@@ -176,3 +177,37 @@ def test_failed_source_keeps_existing_requests_and_warns_above_them(made):
     assert needs["coverage"]["tone"] == "bad" and needs["items"]
     page = client.get("/").text
     assert page.index(needs["coverage"]["title"]) < page.index("Free space on sdd")
+
+
+def test_refresh_allows_time_for_ingestion_and_rechecks_while_reading(made, monkeypatch):
+    client, db, _ = made
+    for seconds, delay in ((-1, 6), (0, 5), (2, 3), (6, 299)):
+        at = status.moment(data.NOW) + dt.timedelta(seconds=seconds)
+        monkeypatch.setattr(view, "now", lambda at=at: at)
+        for path in ("today", "needs", "loops"):
+            assert client.get("/api/v1/" + path).json()["refresh_after_seconds"] == delay
+    db.run("UPDATE runs SET finished='2026-01-02 12:00:03', status='partial'")
+    assert client.get("/api/v1/today").json()["coverage"]["tone"] == "warn"
+    with runs.only(db):
+        runs.start(db)
+        for previous, tone in (("success", "plain"), ("partial", "warn"), ("failed", "bad")):
+            db.run("UPDATE runs SET status = ? WHERE id = 1", previous)
+            answer = client.get("/api/v1/today").json()
+            assert answer["refresh_after_seconds"] == 5
+            assert answer["coverage"]["tone"] == tone
+            if previous != "success":
+                assert "Reading again" in answer["coverage"]["text"]
+        db.run("UPDATE runs SET status='success', finished='2026-01-02 11:00:03' WHERE id=1")
+        assert "overdue" in client.get("/api/v1/needs").json()["coverage"]["title"]
+
+
+def test_read_finishing_between_ledger_and_lock_is_not_a_failure(made, monkeypatch):
+    client, db, _ = made
+    db.run("UPDATE runs SET status = 'running'")
+
+    def finished(_db):
+        db.run("UPDATE runs SET status = 'success'")
+        return False
+
+    monkeypatch.setattr(runs, "busy", finished)
+    assert client.get("/api/v1/needs").json()["coverage"]["tone"] == "ok"

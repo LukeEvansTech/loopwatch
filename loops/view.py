@@ -386,7 +386,7 @@ def needs(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
     }
 
 
-def checked(answer: dict[str, Any], last: float, state: str) -> dict[str, Any]:
+def checked(answer: dict[str, Any], last: float, state: str, running: bool) -> dict[str, Any]:
     """Only a recent read of the log store can establish a quiet day."""
     if state == "healthy":
         empty = not (answer.get("items") or answer.get("attention") or answer.get("updates"))
@@ -406,6 +406,8 @@ def checked(answer: dict[str, Any], last: float, state: str) -> dict[str, Any]:
             "overdue": ("A read is overdue", "New requests and updates may not be here yet."),
             "no-loops": LOOPS_EMPTY,
         }[state]
+        if running and state != "reading":
+            text = "Reading again now. " + text
         check = api.coverage(
             title,
             tone=(

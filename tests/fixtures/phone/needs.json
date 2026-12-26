@@ -45,5 +45,5 @@
     "action": "Open Loops",
     "path": "/loops"
   },
-  "refresh_after_seconds": 300
+  "refresh_after_seconds": 5
 }
