@@ -69,10 +69,19 @@ def _recent(db: DB):
     query = f"SELECT status, ({sweep.DELIVERED}) AS delivered FROM runs ORDER BY id DESC LIMIT 2"
     recent = db.all(query)
     if recent and recent[0]["status"] == "running":
-        if runs.busy(db):
-            return True, next(iter(recent[1:]), None)
+        busy = runs.busy(db)
         recent = db.all(query)
+        if busy and recent and recent[0]["status"] == "running":
+            return True, next(iter(recent[1:]), None)
     return False, next(iter(recent), None)
+
+
+def _overdue(s: Settings, last: float, at: dt.datetime, running: bool) -> bool:
+    # A read may still be processing this slot. It cannot account for two missed slots.
+    if running:
+        since = dt.datetime.fromtimestamp(last, dt.timezone.utc)
+        last = scheduler.next_time(s.schedule, s.common.timezone, since).timestamp()
+    return scheduler.missed(s.schedule, s.common.timezone, last, at - READ_GRACE)
 
 
 def _overview(db: DB, s: Settings, *, today: bool = False) -> dict:
@@ -85,7 +94,7 @@ def _overview(db: DB, s: Settings, *, today: bool = False) -> dict:
         state = "failed"
     elif not last:
         state = "reading" if running else "waiting"
-    elif scheduler.missed(s.schedule, tz, last, at - READ_GRACE):
+    elif _overdue(s, last, at, running):
         state = "overdue"
     elif latest and latest["status"] == "partial":
         state = "partial"

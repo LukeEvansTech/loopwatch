@@ -203,11 +203,25 @@ def test_refresh_allows_time_for_ingestion_and_rechecks_while_reading(made, monk
 
 def test_read_finishing_between_ledger_and_lock_is_not_a_failure(made, monkeypatch):
     client, db, _ = made
-    db.run("UPDATE runs SET status = 'running'")
+    for locked in (True, False):
+        db.run("UPDATE runs SET status = 'running'")
 
-    def finished(_db):
-        db.run("UPDATE runs SET status = 'success'")
-        return False
+        def finished(_db, busy=locked):
+            db.run("UPDATE runs SET status = 'success'")
+            return busy
 
-    monkeypatch.setattr(runs, "busy", finished)
-    assert client.get("/api/v1/needs").json()["coverage"]["tone"] == "ok"
+        monkeypatch.setattr(runs, "busy", finished)
+        assert client.get("/api/v1/needs").json()["coverage"]["tone"] == "ok"
+
+
+def test_an_active_read_accounts_for_its_slot_but_not_the_previous_one(made, monkeypatch):
+    client, db, _ = made
+    at = status.moment(data.NOW) + dt.timedelta(seconds=6)
+    monkeypatch.setattr(view, "now", lambda: at)
+    with runs.only(db):
+        runs.start(db)
+        db.run("UPDATE runs SET started='2026-01-02 12:00:00' WHERE id=2")
+        answer = client.get("/api/v1/needs").json()
+        assert answer["coverage"]["tone"] == "plain" and answer["refresh_after_seconds"] == 5
+        db.run("UPDATE runs SET finished='2026-01-02 11:54:59' WHERE id=1")
+        assert "overdue" in client.get("/api/v1/needs").json()["coverage"]["title"]
