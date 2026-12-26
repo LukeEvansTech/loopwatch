@@ -128,11 +128,17 @@ reported separately. Set `APNS_TOPIC`, `APNS_KEY_ID`, `APNS_TEAM_ID` and
 `APNS_PRIVATE_KEY_B64` to enable native delivery. Loops ignores `APPRISE_URLS`.
 The phone can read history at `/api/v1/notifications`.
 
+A phone that has not opened the app for 90 days is dropped at the next send and registers again
+when it is opened. `APNS_KEEP_DAYS` changes the number of days; `0` keeps every phone.
+`push-phones` lists the registered phones and `push-forget` removes one (see Run it).
+
 ## Run it
 
 ```sh
-python -m loops serve   # pages on :8080 and the scheduled reads
-python -m loops sweep   # one read now
+python -m loops serve                 # pages on :8080 and the scheduled reads
+python -m loops sweep                 # one read now
+python -m loops push-phones           # the registered phones: start of the token, when last seen
+python -m loops push-forget a1b2c3d4  # remove the one phone whose token starts with that
 ```
 
 `GET /metrics` exports `loops_last_success_timestamp_seconds`, the finish time of the last

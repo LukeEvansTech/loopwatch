@@ -1,9 +1,12 @@
 """Preference writes and replay of invented log records with a fake phone."""
 
+import contextlib
+import time
 from dataclasses import replace
 
 import pytest
 from fieldkit import notify, push
+from loops import __main__ as cli
 from loops import alerts, sweep, view
 from loops.db import open_db
 
@@ -32,14 +35,18 @@ def test_defaults_and_guarded_overrides(made):
     assert alerts.preference(db, "link-audit")["enabled"]
 
 
-def _fake_phone(s, monkeypatch, statuses):
-    s = replace(
+def _push_on(s):
+    return replace(
         s,
         repo="",
         common=replace(
             s.common, apns_topic="test", apns_key_id="test", apns_key="test", apns_team_id="test"
         ),
     )
+
+
+def _fake_phone(s, monkeypatch, statuses):
+    s = _push_on(s)
     records = []
     calls = []
     answers = iter(statuses)
@@ -236,3 +243,63 @@ def test_failed_read_is_reported_once_until_recovery(settings, monkeypatch):
     broken = True
     sweep.run(db, s)
     assert len(calls) == 2
+
+
+def _tokens(db):
+    return {r["token"] for r in db.all("SELECT token FROM fk_devices")}
+
+
+def test_a_phone_not_opened_for_90_days_gets_no_alert_and_is_dropped(made, monkeypatch):
+    _, db, s = made
+    s = _push_on(s)
+    records, sent = [], []
+
+    def one(_db, _client, token, *_args):
+        sent.append(token)
+        return push.Result(token[:8], 200, "")
+
+    # Everything of push.send but the signing and the request to Apple.
+    monkeypatch.setattr(push, "provider_token", lambda *_: "signed")
+    monkeypatch.setattr(push, "_client", contextlib.nullcontext)
+    monkeypatch.setattr(push, "_one", one)
+    monkeypatch.setattr(sweep.logs, "records", lambda *_: records)
+    old, kept = "ab" * 32, "cd" * 32
+    push.register(db, old, "production", now=time.time() - 91 * 86400)
+    push.register(db, kept, "production", now=time.time() - 89 * 86400)
+    sweep.run(db, s)  # the baseline sends nothing, so it drops nothing
+    assert not sent and _tokens(db) == {old, kept}
+    records.append(
+        data.finish("cert-watch", "91-3", "2030-03-02T04:05:06Z", "changed", "Renewed.", 86400, 1)
+    )
+    sweep.run(db, s)
+    assert sent == [kept] and _tokens(db) == {kept}
+
+
+def test_the_commands_list_the_phones_and_remove_one(made, monkeypatch, capsys):
+    _, db, _ = made
+    monkeypatch.setattr(cli.logs, "setup", lambda: None)
+
+    def run(*argv):
+        code = cli.main(list(argv))
+        return code, capsys.readouterr().out.splitlines()
+
+    assert run("push-phones") == (0, ["No phone is registered."])
+    first, twin, other = "ab" * 32, "ab" * 4 + "ef" * 28, "cd" * 32
+    push.register(db, first, "production", now=1767323045)
+    push.register(db, other, "sandbox", now=1767409445)
+    listed = [
+        "cdcdcdcd  sandbox  last seen 2026-01-03 03:04 UTC",
+        "abababab  production  last seen 2026-01-02 03:04 UTC",
+    ]
+    assert run("push-phones") == (0, listed)  # the start of each token and no more
+    push.register(db, twin, "production")
+    for device, why in [
+        ("abababab", "2 phones start with that"),
+        ("ffff", "no phone starts with that"),
+        ("", "no device given"),
+    ]:
+        code, said = run("push-forget", device)
+        assert code == 1 and len(said) == 1 and why in said[0]
+        assert _tokens(db) == {first, twin, other}
+    assert run("push-forget", "cdcdcdcd") == (0, ["removed"])
+    assert _tokens(db) == {first, twin}
