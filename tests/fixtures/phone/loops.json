@@ -192,5 +192,7 @@
     }
   ],
   "empty_title": "No loops yet",
-  "empty_text": "A loop appears here after its first record is read."
+  "empty_text": "A loop appears here after its first record is read.",
+  "last_success_at": "2026-01-02T11:55:02Z",
+  "refresh_after_seconds": 300
 }

@@ -51,6 +51,38 @@ def next_read(s: Settings):
     return scheduler.next_time(s.schedule, s.common.timezone)
 
 
+def _refresh_after(s: Settings, at) -> int:
+    """How long the phone may show this answer before the next scheduled read."""
+    due = scheduler.next_time(s.schedule, s.common.timezone, at)
+    return max(1, int(due.timestamp() - at.timestamp()))
+
+
+def _overview(db: DB, s: Settings, *, today: bool = False) -> dict:
+    """Read the ledger before the lists so a new success cannot certify an older snapshot."""
+    at = view.now()
+    tz = s.common.timezone
+    last = runs.last_success(db, sweep.DELIVERED)
+    latest = db.one(
+        f"SELECT status, ({sweep.DELIVERED}) AS delivered FROM runs ORDER BY id DESC LIMIT 1"
+    )
+    if latest and latest["status"] == "running" and runs.busy(db):
+        state = "reading"
+    elif latest and not latest["delivered"]:
+        state = "failed"
+    elif not last:
+        state = "waiting"
+    elif scheduler.missed(s.schedule, tz, last, at):
+        state = "overdue"
+    elif latest and latest["status"] == "partial":
+        state = "partial"
+    elif not db.one("SELECT 1 FROM loops LIMIT 1"):
+        state = "no-loops"
+    else:
+        state = "healthy"
+    answer = view.today(db, at, tz) if today else view.needs(db, at, tz, s.repo)
+    return {**view.checked(answer, last, state), "refresh_after_seconds": _refresh_after(s, at)}
+
+
 def create_app(  # pylint: disable=too-many-locals,too-many-statements
     s: Settings, opened: DB | None = None, start_scheduler: bool = False
 ) -> FastAPI:
@@ -106,7 +138,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
     @app.get("/", response_class=HTMLResponse)
     def needs(request: Request):
-        return page(request, "needs.html", "needs", needs=view.needs(db, view.now(), tz, s.repo))
+        return page(request, "needs.html", "needs", needs=_overview(db, s))
 
     @app.get("/loops", response_class=HTMLResponse)
     def loops(request: Request):
@@ -190,6 +222,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             ],
             query={k: v for k, v in (("q", q), ("loop", slug), ("outcome", kind)) if v},
             empty=view.runs_empty(slug, kind, q),
+            show_all_label=view.SHOW_ALL,
         )
 
     @app.get("/runs/{run_id}", response_class=HTMLResponse)
@@ -275,15 +308,21 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
 
     @app.get("/api/v1/today")
     def today_json() -> dict:
-        return view.today(db, view.now(), tz)
+        return _overview(db, s, today=True)
 
     @app.get("/api/v1/needs")
     def needs_json() -> dict:
-        return view.needs(db, view.now(), tz, s.repo)
+        return _overview(db, s)
 
     @app.get("/api/v1/loops")
     def loops_json() -> dict:
-        return view.loops(db, view.now(), tz, s.repo)
+        at = view.now()
+        read = runs.last_success(db, sweep.DELIVERED)
+        return {
+            **view.loops(db, at, tz, s.repo),
+            "last_success_at": api.iso(read),
+            "refresh_after_seconds": _refresh_after(s, at),
+        }
 
     def marked(text: str | None) -> str | None:
         """The text with its visible addresses marked by FieldKit, or None when it has none."""
@@ -360,6 +399,7 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
         return {
             **run_page(request, slug, kind, q),
             "filters": view.filters(db, slug, kind),
+            "show_all_label": view.SHOW_ALL,
             "empty_title": empty[0],
             "empty_text": empty[1],
         }

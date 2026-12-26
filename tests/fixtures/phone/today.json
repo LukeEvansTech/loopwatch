@@ -36,5 +36,14 @@
   "updates_title": "To read",
   "updates": [],
   "empty_title": "All caught up",
-  "empty_text": "No new updates today and nothing needs attention."
+  "empty_text": "No new updates today and nothing needs attention.",
+  "coverage": {
+    "title": "Loop records are up to date",
+    "tone": "ok",
+    "text": null,
+    "last_success_at": "2026-01-02T11:55:02Z",
+    "action": "Open Loops",
+    "path": "/loops"
+  },
+  "refresh_after_seconds": 300
 }
