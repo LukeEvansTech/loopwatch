@@ -3,6 +3,7 @@
 {% block main %}
 {{ fkp.page_head(needs.title, needs.count if needs.count else none, "loop", level=1) }}
 {% if needs["items"] %}
+{% if needs.coverage.tone != "ok" %}{{ fkp.coverage(needs.coverage) }}{% endif %}
 {{ fkp.finder("needs", placeholder="Loop or request") }}
 <section class="panel" id="needs">
   {% for n in needs["items"] %}
@@ -15,6 +16,6 @@
   {% endfor %}
 </section>
 {% else %}
-{{ fkp.empty(needs.empty_title, needs.empty_text, "Open Loops", "/loops") }}
+{{ fkp.coverage(needs.coverage) }}
 {% endif %}
 {% endblock %}

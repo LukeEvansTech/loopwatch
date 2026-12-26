@@ -7,8 +7,8 @@
 {% endcall %}
 <section class="panel pad stack">
   {% if run.summary %}<p class="pre">{% if run.findings %}<b>{{ run.summary | linked }}</b>{% else %}{{ run.summary | linked }}{% endif %}</p>{% endif %}
-  {% if run.findings %}<p>{{ run.findings | linked }}</p>{% endif %}
   {% if run.needs_human %}<p class="notice warn pre"><b>{{ run.needs_title }}:</b> {{ run.needs_human | linked }}</p>{% endif %}
+  {% if run.findings %}<p>{{ run.findings | linked }}</p>{% endif %}
   {{ m.facts(run) }}
 </section>
 {% if run.state_rows %}

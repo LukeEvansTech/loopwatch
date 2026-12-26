@@ -46,6 +46,7 @@
     }
   ],
   "finished_at": "2026-01-02T06:04:31Z",
+  "open_loop_label": "Open loop",
   "needs_title": "Needs you",
   "state_title": "Saved state",
   "state_rows": [

@@ -104,6 +104,7 @@
       ]
     }
   },
+  "show_all_label": "Show all",
   "empty_title": "No runs match",
   "empty_text": "No run meets this filter."
 }

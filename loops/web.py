@@ -6,6 +6,8 @@ the database."""
 
 from __future__ import annotations
 
+import datetime as dt
+import math
 import threading
 from pathlib import Path
 from typing import Any
@@ -49,6 +51,64 @@ def source_item(row: Any) -> tuple[str, str]:
 def next_read(s: Settings):
     """When the app's next scheduled read is due."""
     return scheduler.next_time(s.schedule, s.common.timezone)
+
+
+# Do not expire the index exactly as a read starts. Check again promptly if it is still running.
+READ_GRACE = dt.timedelta(seconds=5)
+
+
+def _refresh_after(s: Settings, at: dt.datetime, running: bool) -> int:
+    if running:
+        return 5
+    due = scheduler.next_time(s.schedule, s.common.timezone, at - READ_GRACE)
+    return max(1, math.ceil((due.astimezone(dt.timezone.utc) + READ_GRACE - at).total_seconds()))
+
+
+def _recent(db: DB):
+    """A check on the lock can outlive a read. Recheck the row before calling it interrupted."""
+    query = f"SELECT status, ({sweep.DELIVERED}) AS delivered FROM runs ORDER BY id DESC LIMIT 2"
+    recent = db.all(query)
+    if recent and recent[0]["status"] == "running":
+        busy = runs.busy(db)
+        recent = db.all(query)
+        if busy and recent and recent[0]["status"] == "running":
+            return True, next(iter(recent[1:]), None)
+    return False, next(iter(recent), None)
+
+
+def _overdue(s: Settings, last: float, at: dt.datetime, running: bool) -> bool:
+    # A read may still be processing this slot. It cannot account for two missed slots.
+    if running:
+        since = dt.datetime.fromtimestamp(last, dt.timezone.utc)
+        last = scheduler.next_time(s.schedule, s.common.timezone, since).timestamp()
+    return scheduler.missed(s.schedule, s.common.timezone, last, at - READ_GRACE)
+
+
+def _overview(db: DB, s: Settings, *, today: bool = False) -> dict:
+    """Read the ledger before the lists so a new success cannot certify an older snapshot."""
+    at = view.now()
+    tz = s.common.timezone
+    running, latest = _recent(db)
+    last = runs.last_success(db, sweep.DELIVERED)
+    if latest and not latest["delivered"]:
+        state = "failed"
+    elif not last:
+        state = "reading" if running else "waiting"
+    elif _overdue(s, last, at, running):
+        state = "overdue"
+    elif latest and latest["status"] == "partial":
+        state = "partial"
+    elif running:
+        state = "reading"
+    elif not db.one("SELECT 1 FROM loops LIMIT 1"):
+        state = "no-loops"
+    else:
+        state = "healthy"
+    answer = view.today(db, at, tz) if today else view.needs(db, at, tz, s.repo)
+    return {
+        **view.checked(answer, last, state, running),
+        "refresh_after_seconds": _refresh_after(s, at, running),
+    }
 
 
 def create_app(  # pylint: disable=too-many-locals,too-many-statements
@@ -106,7 +166,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
 
     @app.get("/", response_class=HTMLResponse)
     def needs(request: Request):
-        return page(request, "needs.html", "needs", needs=view.needs(db, view.now(), tz, s.repo))
+        return page(request, "needs.html", "needs", needs=_overview(db, s))
 
     @app.get("/loops", response_class=HTMLResponse)
     def loops(request: Request):
@@ -190,6 +250,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             ],
             query={k: v for k, v in (("q", q), ("loop", slug), ("outcome", kind)) if v},
             empty=view.runs_empty(slug, kind, q),
+            show_all_label=view.SHOW_ALL,
         )
 
     @app.get("/runs/{run_id}", response_class=HTMLResponse)
@@ -275,15 +336,22 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
 
     @app.get("/api/v1/today")
     def today_json() -> dict:
-        return view.today(db, view.now(), tz)
+        return _overview(db, s, today=True)
 
     @app.get("/api/v1/needs")
     def needs_json() -> dict:
-        return view.needs(db, view.now(), tz, s.repo)
+        return _overview(db, s)
 
     @app.get("/api/v1/loops")
     def loops_json() -> dict:
-        return view.loops(db, view.now(), tz, s.repo)
+        at = view.now()
+        running, _ = _recent(db)
+        read = runs.last_success(db, sweep.DELIVERED)
+        return {
+            **view.loops(db, at, tz, s.repo),
+            "last_success_at": api.iso(read),
+            "refresh_after_seconds": _refresh_after(s, at, running),
+        }
 
     def marked(text: str | None) -> str | None:
         """The text with its visible addresses marked by FieldKit, or None when it has none."""
@@ -360,6 +428,7 @@ def phone(app: FastAPI, db: DB, s: Settings) -> None:
         return {
             **run_page(request, slug, kind, q),
             "filters": view.filters(db, slug, kind),
+            "show_all_label": view.SHOW_ALL,
             "empty_title": empty[0],
             "empty_text": empty[1],
         }
