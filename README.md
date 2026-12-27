@@ -46,6 +46,11 @@ report, a summary or a needs-you text, is a link that shows exactly where it goe
 | VictoriaLogs    | each loop's records, stream `{app="<app>",loop="<slug>"}` | `LOOPS_LOGS_URL`, `LOOPS_LOGS_APP` |
 | GitHub REST API | the catalogue: `loops/<slug>/prompt.md` in one repository | `LOOPS_REPO`, `LOOPS_GITHUB_TOKEN` |
 
+Limit inserts into this stream to trusted writers. At ingest, verify each writer's
+identity and allow it to set `loop` only to its own slug. Apply that rule to every
+event, including missed runs and retirements. Loopwatch uses `app` to select
+records and `loop` to assign them. Neither label identifies the writer.
+
 From each prompt file only three lines are kept: `Name:`, the loop's name as people see it
 (without one, `disk-health` is shown as "Disk health"), `Schedule:` (a five-field cron line, UTC)
 and `Purpose:`. The prompt itself is never stored or shown. The catalogue is
