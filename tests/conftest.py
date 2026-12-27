@@ -17,6 +17,7 @@ HOST = "loops.example.test"
 @pytest.fixture
 def settings(tmp_path, monkeypatch):
     def build(**env):
+        monkeypatch.delenv("APNS_KEEP_DAYS", raising=False)
         for name in list(os.environ):
             if name.startswith("LOOPS_") or name in ("APP_VERSION", "APPRISE_URLS"):
                 monkeypatch.delenv(name)
