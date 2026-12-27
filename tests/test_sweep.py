@@ -167,6 +167,16 @@ def test_a_record_that_fails_part_way_leaves_nothing_behind(env):
     assert not db.all("SELECT 1 FROM loops") and not db.all("SELECT 1 FROM loop_runs")
 
 
+def test_skipped_records_neither_create_loops_nor_move_first_seen(env):
+    _, db, _ = env
+    good = missed(_time="2026-01-02T08:00:00Z")
+    skipped = missed(due="2026-01-03T07:10:01Z")
+    assert sweep.store(db, [good, skipped, {**skipped, "loop": "new-loop"}]) == (1, 2)
+    assert [tuple(r) for r in db.all("SELECT slug, first_seen FROM loops")] == [
+        (good["loop"], good["_time"])
+    ]
+
+
 def test_a_read_is_stored_whole_or_not_at_all(env, monkeypatch):
     """A fault of the app's own is not a bad record: it undoes the records before it too."""
     _, db, _ = env
