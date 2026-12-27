@@ -124,12 +124,13 @@ def _store_one(c: sqlite3.Connection, rec: dict) -> bool:
     """Keep one record, or none of it: one that cannot be stored must not stop the others."""
     c.execute("SAVEPOINT record")
     try:
-        return _store(c, rec)
+        stored = _store(c, rec)
     except (ValueError, OverflowError, RecursionError):
+        stored = False
+    if not stored:
         c.execute("ROLLBACK TO record")
-        return False
-    finally:
-        c.execute("RELEASE record")
+    c.execute("RELEASE record")
+    return stored
 
 
 def _store(c: sqlite3.Connection, rec: dict) -> bool:
