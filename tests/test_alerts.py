@@ -249,9 +249,18 @@ def _tokens(db):
     return {r["token"] for r in db.all("SELECT token FROM fk_devices")}
 
 
-def test_a_phone_not_opened_for_90_days_gets_no_alert_and_is_dropped(made, monkeypatch):
+def test_retention_only_uses_the_setting_given_to_the_fixture(settings):
+    assert settings(APNS_KEEP_DAYS="0").common.apns_keep_days == 0
+    assert settings().common.apns_keep_days == 90
+
+
+@pytest.mark.parametrize("unlimited", [False, True])
+def test_phone_retention_at_send_time(made, monkeypatch, unlimited):
     _, db, s = made
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000.0)  # before the new finish
     s = _push_on(s)
+    if unlimited:
+        s = replace(s, common=replace(s.common, apns_keep_days=0))
     records, sent = [], []
 
     def one(_db, _client, token, *_args):
@@ -272,7 +281,8 @@ def test_a_phone_not_opened_for_90_days_gets_no_alert_and_is_dropped(made, monke
         data.finish("cert-watch", "91-3", "2030-03-02T04:05:06Z", "changed", "Renewed.", 86400, 1)
     )
     sweep.run(db, s)
-    assert sent == [kept] and _tokens(db) == {kept}
+    expected = [kept, old] if unlimited else [kept]
+    assert sent == expected and _tokens(db) == set(expected)
 
 
 def test_the_commands_list_the_phones_and_remove_one(made, monkeypatch, capsys):
