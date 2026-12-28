@@ -162,6 +162,8 @@ To switch it on:
 
 To go back, undo the steps from the last to the first. The first read with a new key, without any key
 again, or after `refuse` is taken away also goes back 28 days, so it takes what fits only now.
+Taking out the entry of one loop while other keys stay does not: what was refused for that loop
+before the last hour stays out.
 
 To add a loop, give its job a key and add its entry here before its first run. To change a key, write
 `<loop>=<new key>,<old key>` here, then give the job the new key, and take the old one out here after

@@ -315,6 +315,15 @@ def test_a_refused_finish_leaves_its_run_without_one(read):
     assert attention(db, AT + 43800)[A][0] == "No finish"
 
 
+def test_a_refusal_in_the_same_second_as_a_taken_record_still_shows(read):
+    report = {**sign(event("report", report="One")), "report": "Two"}
+    read(sign(start(), AT - 60))  # so the app knows the loop
+    db, _ = read(sign(finish("9-1", "nothing")), report)
+    assert attention(db)[A][0] == "Not taken"
+    db, _ = read(sign(finish("9-2", "nothing", AT + 1), AT + 1))
+    assert not attention(db)
+
+
 def test_a_name_the_app_does_not_know_is_logged_and_adds_no_series(read, caplog):
     odd = [finish("1-1", loop=f"made-up-{n}") for n in range(3)]
     with caplog.at_level(logging.WARNING):
@@ -372,6 +381,15 @@ def test_a_record_that_was_not_checked_never_replaces_a_signed_one(read):
     row = run_of(db, "9-5")
     assert (row["outcome"], row["finished"]) == ("nothing", stamp(AT))
     assert (row["needs_human"], row["blocked"], row["note"]) == ("", "", "")
+
+
+def test_a_run_without_a_start_is_dated_by_the_finish_that_stays(read):
+    plain, good = finish("9-6", "failed", AT + 30), sign(finish("9-6", "nothing"), AT)
+    read(plain)
+    db, _ = read(good)
+    assert run_of(db, "9-6")["at"] == stamp(AT)
+    db, _ = read(sign(start("9-6"), AT - 60), good)  # a start that comes later dates it
+    assert run_of(db, "9-6")["at"] == stamp(AT - 60)
 
 
 def test_what_was_stored_before_stays_and_an_old_unsigned_record_changes_nothing(read):

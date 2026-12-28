@@ -96,6 +96,8 @@ def _upsert(c, loop: str, run: str, at: str, cols: dict, event: str = "") -> Non
             for n in names
             if n in FINISH
         ]
+    elif event == "finish":  # with no start known the run is dated by the finish that stays
+        sets.append("at = CASE WHEN loop_runs.started = '' THEN excluded.at ELSE loop_runs.at END")
     then = f"UPDATE SET {', '.join(sets)}" if sets else "NOTHING"
     if sets and event:
         newer = [f"{event}_signed"]

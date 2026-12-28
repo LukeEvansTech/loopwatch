@@ -431,7 +431,7 @@ def _refused(db: DB, slug: str) -> Any:
     """The loop's newest record that was not taken for its signature (signed.py), until a later
     one is taken. A loop whose records are refused must not look like one with nothing to say."""
     return db.one(
-        "SELECT at, reason FROM record_checks WHERE loop = ? AND result = 'refused' AND at >"
+        "SELECT at, reason FROM record_checks WHERE loop = ? AND result = 'refused' AND at >="
         " (SELECT coalesce(MAX(at), '') FROM record_checks WHERE loop = ? AND result != 'refused')"
         " ORDER BY at DESC, event LIMIT 1",
         slug,
