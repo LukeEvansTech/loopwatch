@@ -29,6 +29,7 @@ OUTCOMES = {
     "unfinished": ("No finish", "warn"),
     "missed": ("Missed", "bad"),
 }
+NOT_TAKEN = ("Not taken", "warn")
 STATES = {
     "ok": ("OK", "ok"),
     "stale": ("Stale", "bad"),
@@ -426,6 +427,18 @@ def checked(answer: dict[str, Any], last: float, state: str, running: bool) -> d
     return {**answer, "coverage": check}
 
 
+def _refused(db: DB, slug: str) -> Any:
+    """The loop's newest record that was not taken for its signature (signed.py), until a later
+    one is taken. A loop whose records are refused must not look like one with nothing to say."""
+    return db.one(
+        "SELECT at, reason FROM record_checks WHERE loop = ? AND result = 'refused' AND at >="
+        " (SELECT coalesce(MAX(at), '') FROM record_checks WHERE loop = ? AND result != 'refused')"
+        " ORDER BY at DESC, event LIMIT 1",
+        slug,
+        slug,
+    )
+
+
 def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, state: str):
     """Keep an outstanding request visible even while the next run is in progress."""
     if finish and finish["needs_human"]:
@@ -449,6 +462,10 @@ def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, sta
         return finish, OUTCOMES[finish["outcome"]], _update(finish["summary"])[0]
     if state == "stale":
         return None, STATES[state], "No successful run within the expected time."
+    refused = _refused(db, loop["slug"])
+    if refused:
+        row = {"id": None, "finished": refused["at"], "at": refused["at"]}
+        return row, NOT_TAKEN, f"A record with this loop's name was not taken: {refused['reason']}."
     return None
 
 

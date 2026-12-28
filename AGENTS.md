@@ -43,6 +43,10 @@ table, since the app stores records and watches nothing for news.
   what was stored before stays. Records are kept for good and never deleted.
 - **Storing a record twice changes nothing**, in any order: rows are keyed on loop and run and
   each kind of record writes its own columns.
+- **What a signature covers is a contract** with the programs that write the records. The rule is in
+  `loops/signed.py`; the example in `tests/test_signed.py` is the same on both sides, so a change to
+  either is a new `sig_version`, never an edit. A refused record is counted, logged and shown, never
+  dropped in silence.
 - **Freshness follows the recorder.** `status.py` mirrors the recorder's own status rule; if
   that rule changes, change both and the tests.
 - **Page and phone share their words.** Every label, tone and time wording comes from one

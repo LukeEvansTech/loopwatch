@@ -73,6 +73,18 @@ CREATE TABLE IF NOT EXISTS loop_deliveries (
     state TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS delivery_state ON loop_deliveries(state);
+-- What the check of the records' signatures (signed.py) found, only while there is a key: for each
+-- loop, event and result (signed, unsigned, refused) the time of its newest record, how many there
+-- were in the last read, and why the newest one was refused.
+CREATE TABLE IF NOT EXISTS record_checks (
+    loop TEXT NOT NULL,
+    event TEXT NOT NULL,
+    result TEXT NOT NULL,
+    at TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    n INTEGER NOT NULL,
+    PRIMARY KEY (loop, event, result)
+);
 -- Prices a loop follows, kept for good: each read of a source, each item by its link with its
 -- newest words, and the item's price at every read that listed it. mark is a price to compare
 -- with; complete is 0 when the read did not see the whole list.
@@ -109,6 +121,9 @@ CREATE TABLE IF NOT EXISTS price_points (
 def migrate(c: sqlite3.Connection) -> None:
     """Columns added after the first release go here, one ``add_column`` each."""
     add_column(c, "loops", "name", "TEXT NOT NULL DEFAULT ''")
+    # When each record of a run was signed, if its signature was checked. Empty: it was not.
+    for event in ("start", "finish", "report"):
+        add_column(c, "loop_runs", f"{event}_signed", "TEXT NOT NULL DEFAULT ''")
     # At every start, so one that was cut off after the column was added is put right.
     slugs = [row["slug"] for row in c.execute("SELECT slug FROM loops WHERE name = ''")]
     c.executemany(
