@@ -418,6 +418,24 @@ def test_a_new_key_reads_again_what_an_earlier_read_refused(read):
     assert read.asked == [everything, short, everything, short, everything, short, everything]
 
 
+@pytest.mark.parametrize("shared", [TEST_KEY, ""])
+def test_removing_a_loops_last_override_reads_retained_history_once(read, shared):
+    rec = sign(finish(), key=TEST_KEY)
+    keep = f"{B}={OTHER_KEY}"
+    db, got = read(rec, key=shared, keys=f"{A}={OTHER_KEY}\n{keep}")
+    assert got == (0, True) and not run_of(db)
+    db, got = read(rec, key=shared, keys=keep, now=NOW + 300)
+    assert got == (1, False) and run_of(db)
+    read(key=shared, keys=keep, now=NOW + 600)
+    assert read.asked == [sweep.RETENTION_S, sweep.RETENTION_S, sweep.OVERLAP_S + 300]
+
+
+def test_retiring_one_of_two_override_keys_keeps_the_short_window(read):
+    read(keys=f"{A}={TEST_KEY},{OTHER_KEY}")
+    read(keys=f"{A}={TEST_KEY}", now=NOW + 300)
+    assert read.asked == [sweep.RETENTION_S, sweep.OVERLAP_S + 300]
+
+
 def test_taking_the_keys_out_again_clears_what_the_check_found(read):
     rec = sign(finish(), key=OTHER_KEY)
     db, _ = read(rec)
