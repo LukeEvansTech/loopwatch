@@ -258,12 +258,25 @@ def read_logs(db: DB, s: Settings) -> tuple[int, bool]:
     began = time.time()
     keys, refuse = signed.marks(s.record_keys, s.record_key), s.refuse_unsigned
     old_keys, old_refuse = db.get("records_checked_with", [[], False])
-    again = set(keys) - set(old_keys) or (old_keys and not keys) or (old_refuse and not refuse)
+    # Losing the last key for a loop can make the shared policy apply again.
+    # Keep the scopes separate from the opaque key marks so retiring just one
+    # key during rotation does not trigger a full scan. Older reads only
+    # recorded marks, so check once if their scopes are unknown.
+    scopes = sorted(s.record_keys)
+    if s.record_key:
+        scopes.append("")  # the shared policy
+    previous = db.get("record_key_scopes", None)
+    removed = previous is None and bool(old_keys)
+    if previous is not None:
+        removed = bool(set(previous) - set(scopes))
+    again = set(keys) - set(old_keys) or removed or (old_refuse and not refuse)
     since = began - (0 if again else float(db.get("logs_read_at", 0)))
     window = int(min(RETENTION_S, since + OVERLAP_S))
     records = logs.records(s.logs_url, s.logs_app, window)
     taken, signed_at = checked(db, s, records, began)
     stored, skipped = store(db, taken, signed_at)
+    if previous != scopes:
+        db.put("record_key_scopes", scopes)
     db.put("logs_read_at", began)
     if [keys, refuse] != [old_keys, old_refuse]:
         db.put("records_checked_with", [keys, refuse])
