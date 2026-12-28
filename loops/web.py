@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from fieldkit import api, design, guard, mail, markdown, metrics, pages, runs, scheduler
 from fieldkit.db import DB
 
-from . import alerts, catalogue, prices, sweep, view
+from . import alerts, catalogue, prices, status, sweep, view
 from .config import Settings
 from .db import open_db
 
@@ -41,10 +41,13 @@ READ_CODES = {
 }
 
 
-def source_item(row: Any) -> tuple[str, str]:
-    """A source the last read could not show, for the status line."""
+def source_item(row: Any, refused: int = 0) -> tuple[str, str]:
+    """A source the last read could not show, for the status line. ``refused`` is how many loop
+    records it did not take for their signature."""
     if row["error"] is not None or row["count"] is None:
         return "bad", f"{row['name'].capitalize()} not read: {row['error'] or 'no result'}"
+    if refused and row["name"] == sweep.RECORDS:
+        return "warn", f"{row['name'].capitalize()}: {refused} not taken for their signature"
     return "warn", f"{row['name'].capitalize()}: some were not in the agreed shape"
 
 
@@ -111,6 +114,26 @@ def _overview(db: DB, s: Settings, *, today: bool = False) -> dict:
     }
 
 
+def _record_metrics(db: DB) -> dict[str, metrics.Family]:
+    """What the check of the records' signatures found, for each loop. Only while there is a key,
+    so it never reads as "none signed" where none can be checked."""
+    rows = [
+        ({"loop": r["loop"], "event": r["event"], "result": r["result"]}, r["n"], r["at"])
+        for r in db.all("SELECT * FROM record_checks ORDER BY loop, event, result")
+    ]
+    times = [(labels, status.moment(at)) for labels, _, at in rows]
+    return {
+        "run_records": metrics.Family(
+            [(labels, n) for labels, n, _ in rows],
+            help="Records in the last read of the log store, by loop, event and signature.",
+        ),
+        "run_record_last_timestamp_seconds": metrics.Family(
+            [(labels, at.timestamp()) for labels, at in times if at],
+            help="Time of the newest such record, kept when a later read has none.",
+        ),
+    }
+
+
 def create_app(  # pylint: disable=too-many-locals,too-many-statements
     s: Settings, opened: DB | None = None, start_scheduler: bool = False
 ) -> FastAPI:
@@ -141,12 +164,13 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             if last
             else []
         )
+        refused = db.one("SELECT SUM(n) n FROM record_checks WHERE result = 'refused'")["n"] or 0
         return {
             "version": s.common.version,
             "sign_out_url": s.common.sign_out_url,
             "last": last,
             "running": runs.busy(db),
-            "status_extra": [source_item(u) for u in unread],
+            "status_extra": [source_item(u, refused) for u in unread],
         }
 
     def page(request: Request, name: str, nav: str, **ctx):
@@ -299,6 +323,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             "loops": len(items),
             "loops_stale": sum(1 for i in items if i["state"] == "stale"),
             "needs_you": sum(1 for i in items if i["needs_human"]),
+            **(_record_metrics(db) if s.checks_records else {}),
         }
 
     metrics.mount(

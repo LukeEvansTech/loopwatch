@@ -49,7 +49,8 @@ report, a summary or a needs-you text, is a link that shows exactly where it goe
 Limit inserts into this stream to trusted writers. At ingest, verify each writer's
 identity and allow it to set `loop` only to its own slug. Apply that rule to every
 event, including missed runs and retirements. Loopwatch uses `app` to select
-records and `loop` to assign them. Neither label identifies the writer.
+records and `loop` to assign them. Neither label identifies the writer. A signature does:
+see [Signed run records](#signed-run-records).
 
 From each prompt file only three lines are kept: `Name:`, the loop's name as people see it
 (without one, `disk-health` is shown as "Disk health"), `Schedule:` (a five-field cron line, UTC)
@@ -59,17 +60,112 @@ repository's contents and nothing else.
 
 ## Settings
 
-| Name                  | Default       | What                                               |
-| --------------------- | ------------- | -------------------------------------------------- |
-| `LOOPS_LOGS_URL`      |               | base address of the log store                      |
-| `LOOPS_LOGS_APP`      | `loops`       | the `app` label the loops' records carry           |
-| `LOOPS_REPO`          |               | `owner/name` of the catalogue repository           |
-| `LOOPS_GITHUB_TOKEN`  |               | read-only token for that repository                |
-| `LOOPS_PUBLIC_URL`    |               | the address people open; its host is always served |
-| `LOOPS_ALLOWED_HOSTS` |               | other hostnames to serve, comma separated          |
-| `LOOPS_TZ`            | `UTC`         | the time zone times are shown in                   |
-| `LOOPS_SCHEDULE`      | `*/5 * * * *` | when the app reads the log store                   |
-| `LOOPS_DATA`          | `./data`      | where the database lives                           |
+| Name                     | Default       | What                                               |
+| ------------------------ | ------------- | -------------------------------------------------- |
+| `LOOPS_LOGS_URL`         |               | base address of the log store                      |
+| `LOOPS_LOGS_APP`         | `loops`       | the `app` label the loops' records carry           |
+| `LOOPS_RECORD_KEYS`      |               | `<loop>=<key>` for each loop with a key of its own |
+| `LOOPS_RECORD_KEY`       |               | the key of every other loop                        |
+| `LOOPS_UNSIGNED_RECORDS` | `accept`      | `accept` or `refuse` a record without a signature  |
+| `LOOPS_REPO`             |               | `owner/name` of the catalogue repository           |
+| `LOOPS_GITHUB_TOKEN`     |               | read-only token for that repository                |
+| `LOOPS_PUBLIC_URL`       |               | the address people open; its host is always served |
+| `LOOPS_ALLOWED_HOSTS`    |               | other hostnames to serve, comma separated          |
+| `LOOPS_TZ`               | `UTC`         | the time zone times are shown in                   |
+| `LOOPS_SCHEDULE`         | `*/5 * * * *` | when the app reads the log store                   |
+| `LOOPS_DATA`             | `./data`      | where the database lives                           |
+
+## Signed run records
+
+A loop's record can carry a signature, and the app verifies it with the key of the loop that the
+record names. Without a key here, records are read as they always were.
+
+A signed record has three more fields, all text:
+
+- `sig_version`: `1`.
+- `sig_time`: when it was signed, in whole seconds since 1970 (ten digits).
+- `sig`: HMAC-SHA256 as 64 lowercase hexadecimal characters, over these bytes in UTF-8, where every
+  line ends with one line feed, the last one too:
+
+```text
+<app>/run/1
+<loop>
+<run>
+<event>
+<sig_time>
+<name> <length of the value in bytes>
+<value>
+```
+
+The last two lines are there once for every other field of the record, in the order of the names,
+with these rules:
+
+- Every value is text. A field whose value is empty is left out, as are fields whose names start
+  with `_`. The other names are lowercase letters, digits and `_`, starting with a letter.
+- `summary` counts under that name, also when the log store hands it back as `_msg`.
+- `<run>` is letters, digits, `:` or `-`, and an empty line for an event that belongs to no run.
+- `tests/test_signed.py` has a complete example.
+
+A key is used as it stands, as text: 32 or more letters, digits or `_ + / = -`. `LOOPS_RECORD_KEYS`
+has one entry for each loop, with spaces or line ends between them, so one field of a secret can
+hold it and reach the app as an environment variable (`secretKeyRef`). While a key changes, write
+both with a comma between them and no space:
+
+```text
+disk-health=<key>
+mail-poll=<new key>,<old key>
+```
+
+A loop with an entry is held to its own key: the shared `LOOPS_RECORD_KEY` does not fit it. With only
+the shared key everything works too, but then a signature says that one of the loops made the record,
+not which one. The same is true of loops whose jobs can read each other's keys.
+
+| Record                                     | No key at all | `accept` | `refuse` |
+| ------------------------------------------ | ------------- | -------- | -------- |
+| signature fits                             | taken         | taken    | taken    |
+| signature wrong, incomplete or out of time | taken         | refused  | refused  |
+| no signature                               | taken         | taken    | refused  |
+| any, for a loop that has no key            | taken         | taken    | refused  |
+
+- A signature is in time when it was made in the last 28 days and no more than 10 minutes ahead of
+  the app's clock.
+- A signed record is dated by `sig_time`, so one that arrives again changes nothing. Of two for the
+  same run and event the one signed last stays, and one without a checked signature never replaces it.
+- Every event is checked. The programs that write `missed` and `prices` records sign them as well,
+  each with the key of the loop it names.
+- What was stored before stays. With `refuse`, an older record without a signature that arrives late
+  changes nothing.
+- `refuse` without any key stops the app at start-up, as does a key or an entry of another shape.
+
+A refused record is never silent. The log names the loop, the event and the reason, the read shows as
+incomplete, and the loop is under **Needs attention** in Today until a later record of it is taken.
+Its last success gets older as if no record had come, so it turns **Stale** at the same time. While
+there is a key, `/metrics` has two more series, with the labels `loop`, `event` and `result` (`signed`,
+`unsigned` or `refused`; `unsigned` includes a signature that could not be checked for want of a key):
+
+- `loops_run_records`: how many there were in the last read.
+- `loops_run_record_last_timestamp_seconds`: the time of the newest one. It stays when a later read
+  has none.
+
+A name the app has not seen before counts as `(unknown)`; the log has it. For an alert on loops that
+are late, use `loops_loops_stale`: it follows only the records that were taken.
+
+To switch it on:
+
+1. Make a key for each loop (`openssl rand -hex 32`). Give each loop's job its own key and no
+   other loop's. The app takes the records as before. Check that a new record in the log store has
+   the three fields.
+2. Set `LOOPS_RECORD_KEYS`, `LOOPS_RECORD_KEY` or both here. The next read goes back 28 days, so the
+   metrics show at once which loops sign. No series with `result="refused"` should be there.
+3. Wait until, for every event of every loop that still runs, the newest `signed` time is later than
+   the newest `unsigned` one. A weekly loop takes a week. Then set `LOOPS_UNSIGNED_RECORDS=refuse`.
+
+To go back, undo the steps from the last to the first. The first read with a new key, without any key
+again, or after `refuse` is taken away also goes back 28 days, so it takes what fits only now.
+
+To add a loop, give its job a key and add its entry here before its first run. To change a key, write
+`<loop>=<new key>,<old key>` here, then give the job the new key, and take the old one out here after
+its next run. If someone else may know the old key, write only the new one, and at once.
 
 ## Price records
 
@@ -147,7 +243,8 @@ python -m loops push-forget a1b2c3d4  # remove the one phone whose token starts 
 ```
 
 `GET /metrics` exports `loops_last_success_timestamp_seconds`, the finish time of the last
-read in which the log store answered: alert on its age.
+read in which the log store answered: alert on its age. With a key for signed records it has two
+more series, described under [Signed run records](#signed-run-records).
 
 To look at the pages with invented data and no network:
 

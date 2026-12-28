@@ -11,14 +11,15 @@ import datetime as dt
 import logging
 import sqlite3
 import time
-from typing import Callable
+from collections import Counter
+from typing import Any, Callable, Collection
 
 from fieldkit import notify, runs
 from fieldkit.db import DB
 
-from . import alerts, catalogue, logs, prices
+from . import alerts, catalogue, logs, prices, signed
 from .config import Settings
-from .status import moment, stamp
+from .status import FORMAT, moment, stamp
 
 log = logging.getLogger(__name__)
 RECORDS, CATALOGUE = "loop records", "catalogue"
@@ -49,6 +50,12 @@ FINISH = (
     "max_age_s",
     "duration_s",
 )
+# What only a finish writes, so all of it goes when a signed finish takes the place of one that
+# was not checked.
+FINISH_ONLY = ("summary", *(n for n in FINISH if n not in START))
+EVENTS = ("start", "finish", "report", "retire", "missed", "prices")
+REFUSED_LOGGED = 50  # kinds of refused record named in one log line
+UNKNOWN = "(unknown)"  # in the counts, a name the app does not know; never a loop's name
 NUMBERS = ("max_age_s", "every_s", "duration_s")
 SECONDS_MAX = 10 * 365 * 86400  # ten years; a longer time is not one a loop means
 EARLIEST = dt.datetime(2000, 1, 1, tzinfo=dt.timezone.utc)
@@ -72,11 +79,14 @@ def _value(rec: dict, name: str) -> str | int:
     return raw[:TEXT_MAX] if isinstance(raw, str) else ""
 
 
-def _upsert(c, loop: str, run: str, at: str, cols: dict, start: bool = False) -> None:
+def _upsert(c, loop: str, run: str, at: str, cols: dict, event: str = "") -> None:
     """Write one record's own columns into its run's row. Empty values are left out, so a
     record never blanks what another record of the same run stored. A run's row is dated by
     its start; what a start and a finish both carry (sources, session, allowance) is the
-    finish's, whichever arrives first, so the order records are read in never matters."""
+    finish's, whichever arrives first, so the order records are read in never matters.
+    Of two signed records of one ``event`` the one signed last stays, and one that was not
+    checked never takes the place of a signed one."""
+    start = event == "start"
     names = [k for k, v in cols.items() if v not in ("", 0)]
     sets = [f"{n} = excluded.{n}" for n in names if not (start and n in FINISH)]
     if start:
@@ -87,8 +97,12 @@ def _upsert(c, loop: str, run: str, at: str, cols: dict, start: bool = False) ->
             if n in FINISH
         ]
     then = f"UPDATE SET {', '.join(sets)}" if sets else "NOTHING"
-    if "finished" in cols:  # a finish can be sent twice, and the log store answers in no set order
-        then += " WHERE excluded.finished >= loop_runs.finished"
+    if sets and event:
+        newer = [f"{event}_signed"]
+        if event == "finish":  # it can be sent twice, and the log store answers in no set order
+            newer.append("finished")
+        ours, theirs = (", ".join(f"{t}.{n}" for n in newer) for t in ("excluded", "loop_runs"))
+        then += f" WHERE ({ours}) >= ({theirs})"
     into = ["loop", "run", "at", *names]  # column names from this module, never from a record
     c.execute(
         f"INSERT INTO loop_runs ({', '.join(into)}) VALUES ({', '.join('?' * len(into))})"  # nosec B608
@@ -105,26 +119,27 @@ def _due_in_range(due: str, at: str) -> bool:
     return EARLIEST <= when <= sent + dt.timedelta(days=1)
 
 
-def store(db: DB, records: list[dict]) -> tuple[int, int]:
+def store(db: DB, records: list[dict], signed_at: list[str] | None = None) -> tuple[int, int]:
     """Store records; (how many were stored, how many were skipped: not in the agreed shape, or
     not storable). Storing the same record again changes nothing: a row is keyed on its loop and
-    run, and each kind of record writes only its own columns."""
+    run, and each kind of record writes only its own columns. ``signed_at`` has, for each record,
+    the time in a signature that was checked, which is then the record's time, or ""."""
     stored = skipped = 0
     with db.tx() as c:
         c.execute("BEGIN")  # else each record's savepoint would commit by itself
-        for rec in records:
-            if _store_one(c, rec):
+        for rec, at in zip(records, signed_at or [""] * len(records)):
+            if _store_one(c, rec, at):
                 stored += 1
             else:
                 skipped += 1
     return stored, skipped
 
 
-def _store_one(c: sqlite3.Connection, rec: dict) -> bool:
+def _store_one(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
     """Keep one record, or none of it: one that cannot be stored must not stop the others."""
     c.execute("SAVEPOINT record")
     try:
-        stored = _store(c, rec)
+        stored = _store(c, rec, signed_at)
     except (ValueError, OverflowError, RecursionError):
         stored = False
     if not stored:
@@ -133,9 +148,9 @@ def _store_one(c: sqlite3.Connection, rec: dict) -> bool:
     return stored
 
 
-def _store(c: sqlite3.Connection, rec: dict) -> bool:
+def _store(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
     """Store one record. False when it is not in the agreed shape."""
-    loop, event, at = rec.get("loop"), rec.get("event"), stamp(rec.get("_time"))
+    loop, event, at = rec.get("loop"), rec.get("event"), signed_at or stamp(rec.get("_time"))
     run = rec.get("run")
     if not (isinstance(loop, str) and catalogue.SLUG.fullmatch(loop) and at):
         return False
@@ -160,28 +175,97 @@ def _store(c: sqlite3.Connection, rec: dict) -> bool:
     elif event not in ("start", "finish", "report") or not (isinstance(run, str) and run):
         return False
     elif event == "start":
-        cols = {"started": at, **{n: _value(rec, n) for n in START}}
-        _upsert(c, loop, run[:80], at, cols, start=True)
+        cols = {"started": at, "start_signed": signed_at, **{n: _value(rec, n) for n in START}}
+        _upsert(c, loop, run[:80], at, cols, event)
     elif event == "finish":
-        cols = {"finished": at, "summary": _value(rec, "_msg")}
-        _upsert(c, loop, run[:80], at, {**cols, **{n: _value(rec, n) for n in FINISH}})
+        if signed_at:
+            blank = ", ".join(f"{n} = {0 if n in NUMBERS else repr('')}" for n in FINISH_ONLY)
+            c.execute(  # column names from this module, never from a record
+                f"UPDATE loop_runs SET {blank}"  # nosec B608
+                " WHERE loop = ? AND run = ? AND finished != '' AND finish_signed = ''",
+                (loop, run[:80]),
+            )
+        cols = {"finished": at, "finish_signed": signed_at, "summary": _value(rec, "_msg")}
+        _upsert(c, loop, run[:80], at, {**cols, **{n: _value(rec, n) for n in FINISH}}, event)
     else:
-        text = rec.get("report")
-        _upsert(c, loop, run[:80], at, {"report": str(text or "")[:REPORT_MAX]})
+        cols = {"report": str(rec.get("report") or "")[:REPORT_MAX], "report_signed": signed_at}
+        _upsert(c, loop, run[:80], at, cols, event)
     return True
+
+
+def _known(value: Any, names: Collection[str]) -> str:
+    return value if isinstance(value, str) and value in names else UNKNOWN
+
+
+def checked(db: DB, s: Settings, records: list[dict], now: float) -> tuple[list[dict], list[str]]:
+    """The records to take and, for each, the time it was signed or "". The rest are refused:
+    counted for each loop, and named in the log with the reason. Without a key every record is
+    taken and nothing is counted."""
+    if not s.checks_records:
+        db.run("DELETE FROM record_checks")  # else an old refusal would stay on the pages
+        return records, [""] * len(records)
+    taken: list[dict] = []
+    times: list[str] = []
+    slugs = {row["slug"] for row in db.all("SELECT slug FROM loops")} | set(s.record_keys)
+    latest = dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime(FORMAT)
+    # (loop, event, result) -> how many, and the time and reason of the newest
+    found: dict[tuple[str, str, str], tuple[int, str, str]] = {}
+    refused = Counter[str]()
+    for rec in records:
+        loop, reason, signed_at = rec.get("loop"), "", ""
+        try:
+            if not (isinstance(loop, str) and catalogue.SLUG.fullmatch(loop)):
+                raise signed.Refused("not a loop's name")
+            keys = s.keys_for(loop)
+            signed_at = signed.check(rec, s.logs_app, keys, s.refuse_unsigned, now)
+            result = "signed" if signed_at else "unsigned"
+            taken.append(rec)
+            times.append(signed_at)
+        except signed.Refused as e:
+            result, reason = "refused", str(e)
+        event = _known(rec.get("event"), EVENTS)
+        at = min(signed_at or stamp(rec.get("_time")) or latest, latest)
+        if reason:
+            # A name in the agreed shape is safe to log, also one the app has not seen before.
+            named = UNKNOWN if reason == "not a loop's name" else loop
+            refused[f"{named} {event}: {reason}"] += 1
+        # Only names the app knows get a row, so the counts stay as many as the loops.
+        key = (_known(loop, slugs), event, result)
+        n, newest, why = found.get(key, (0, "", ""))
+        found[key] = (n + 1, max(newest, at), reason if at >= newest else why)
+    with db.tx() as c:
+        c.execute("UPDATE record_checks SET n = 0")
+        c.executemany(
+            "INSERT INTO record_checks (loop, event, result, n, at, reason) VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(loop, event, result) DO UPDATE SET n = excluded.n,"
+            " at = MAX(record_checks.at, excluded.at), reason = CASE"
+            " WHEN excluded.at >= record_checks.at THEN excluded.reason ELSE record_checks.reason END",
+            [(*key, *counted) for key, counted in found.items()],
+        )
+    if refused:
+        log.warning("records not taken: %s", dict(refused.most_common(REFUSED_LOGGED)))
+    return taken, times
 
 
 def read_logs(db: DB, s: Settings) -> tuple[int, bool]:
     if not s.logs_url:
         raise ValueError("no log store configured")
     # Back to the last good read, with overlap; the first read, or one after a long gap, takes
-    # everything the store still holds.
+    # everything the store still holds. So does the first read that may take what an earlier one
+    # refused: with a new key, with none any more, or once unsigned records are accepted again.
     began = time.time()
-    since = began - float(db.get("logs_read_at", 0))
+    keys, refuse = signed.marks(s.record_keys, s.record_key), s.refuse_unsigned
+    old_keys, old_refuse = db.get("records_checked_with", [[], False])
+    again = set(keys) - set(old_keys) or (old_keys and not keys) or (old_refuse and not refuse)
+    since = began - (0 if again else float(db.get("logs_read_at", 0)))
     window = int(min(RETENTION_S, since + OVERLAP_S))
-    stored, skipped = store(db, logs.records(s.logs_url, s.logs_app, window))
+    records = logs.records(s.logs_url, s.logs_app, window)
+    taken, signed_at = checked(db, s, records, began)
+    stored, skipped = store(db, taken, signed_at)
     db.put("logs_read_at", began)
-    return stored, bool(skipped)
+    if [keys, refuse] != [old_keys, old_refuse]:
+        db.put("records_checked_with", [keys, refuse])
+    return stored, bool(skipped) or len(taken) < len(records)
 
 
 def catalogue_due(db: DB, s: Settings) -> bool:
