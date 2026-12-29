@@ -234,8 +234,13 @@ def _panel(daily: list[tuple[str, float, float]], drawn: dict, read: Any) -> dic
     return out
 
 
+# In the primary key's own order, so SQLite does not sort a loop's whole history to open the page.
+# Each item's prices are together and oldest first, which is all the view needs.
+POINTS = "SELECT * FROM price_points WHERE loop = ? ORDER BY source, url, at"
+
+
 def _stored(c: sqlite3.Connection, loop: str) -> tuple[list[Any], list[Any], list[Any]]:
-    """A loop's reads, its items and every price, oldest first."""
+    """A loop's reads, oldest first, its items, and every price, each item's oldest first."""
     return (
         c.execute(
             "SELECT * FROM price_reads WHERE loop = ? ORDER BY at, source", (loop,)
@@ -247,7 +252,7 @@ def _stored(c: sqlite3.Connection, loop: str) -> tuple[list[Any], list[Any], lis
             " FROM price_items i WHERE i.loop = ?",
             (loop,),
         ).fetchall(),
-        c.execute("SELECT * FROM price_points WHERE loop = ? ORDER BY at", (loop,)).fetchall(),
+        c.execute(POINTS, (loop,)).fetchall(),
     )
 
 
