@@ -173,3 +173,57 @@ def test_pence_are_shown_and_noise_is_not(made):
     item = client.get("/api/v1" + PATH).json()["items"][0]
     assert (item["price_text"], item["badge_label"]) == ("£199.80", "Down £0.19")
     assert client.get("/loops/feed-digest/prices").status_code == 200
+
+
+def test_the_order_prices_are_fetched_in_changes_nothing(made, monkeypatch):
+    """Two sources read in turn, one link in both, and an old read that is stored last."""
+    client, db, _ = made
+    a, b, c = data.CAR_A, data.CAR_B, data.CAR_C
+    reads = [
+        ("2025-12-31T07:00:00Z", "Zeta Motors", [(*a, 300), (*b, 200)]),
+        ("2025-12-31T08:00:00Z", "Alpha Motors", [(*a, 110), (*c, 150)]),
+        ("2026-01-01T07:00:00Z", "Zeta Motors", [(*a, 280)]),
+        ("2026-01-01T08:00:00Z", "Alpha Motors", [(*a, 120), (*c, 150)]),
+        ("2025-12-30T07:00:00Z", "Zeta Motors", [(*a, 310), (*b, 210)]),
+    ]
+    for at, source, rows in reads:
+        assert sweep.store(db, [data.prices("car-prices", at, rows, source=source)]) == (1, 0)
+    got = prices.view(db, "car-prices", "UTC")
+    page = client.get(PATH).text
+    assert [
+        (i["source"], i["price"], i["badge_label"], i["history_text"]) for i in got["items"]
+    ] == [
+        ("Alpha Motors", 120, "Up £10", "£110 on 31 Dec 2025, £120 on 1 Jan"),
+        ("Alpha Motors", 150, None, None),
+        ("Zeta Motors", 280, "Down £30", "£310 on 30 Dec 2025, £300 on 31 Dec 2025, £280 on 1 Jan"),
+    ]
+    assert [(i["price"], i["badge_label"], i["seen_text"]) for i in got["gone"]] == [
+        (200, "Down £10", "Seen 30 Dec 2025 to 31 Dec 2025")
+    ]
+    trend = client.get("/api/v1" + PATH).json()["trend"]
+    assert [p["value"] for p in trend["points"]] == [210, 110, 120]
+    assert [p["value"] for p in trend["line"]["points"]] == [260, 175, 150]
+    # The same page as from prices in order of time alone.
+    monkeypatch.setattr(prices, "POINTS", "SELECT * FROM price_points WHERE loop = ? ORDER BY at")
+    assert prices.view(db, "car-prices", "UTC") == got
+    assert client.get(PATH).text == page
+
+
+def test_a_loops_prices_are_read_without_a_sort(made):
+    _, db, _ = made
+    with db.tx() as c:  # several seasons: 60 items a day for three years, in two loops
+        c.execute(
+            "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 131399)"
+            " INSERT INTO price_points (loop, source, url, at, price)"
+            " SELECT 'loop-' || (i % 2), 'source-' || (i / 2 % 3), 'https://motors.example/' ||"
+            " (i / 2 % 60), strftime('%Y-%m-%dT07:00:00Z', '2023-01-01', (i / 120) || ' days'), i"
+            " FROM n"
+        )
+        for statistics in (False, True):
+            if statistics:
+                c.execute("ANALYZE")
+            plan = [
+                r["detail"] for r in c.execute("EXPLAIN QUERY PLAN " + prices.POINTS, ("loop-1",))
+            ]
+            assert any("SEARCH price_points" in step for step in plan), plan
+            assert not any("TEMP B-TREE" in step for step in plan), plan
