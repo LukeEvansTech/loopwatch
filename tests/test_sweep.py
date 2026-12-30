@@ -1,11 +1,12 @@
 """A read: what is stored from the records, how far back it asks, and what a failure leaves."""
 
 import base64
+import itertools
 import json
 
 import pytest
 from fieldkit import net, runs
-from loops import catalogue, logs, sweep
+from loops import catalogue, logs, sweep, view
 from loops.db import open_db
 
 from . import data
@@ -93,6 +94,64 @@ def test_the_newest_finish_of_a_run_wins_in_any_order(env):
         assert (row["outcome"], row["finished"]) == ("changed", "2026-01-02T06:01:00Z")
 
 
+def test_a_corrected_finish_clears_the_earlier_request_in_any_order(env):
+    """What only a finish writes is the newest finish's whole, also what that one left empty."""
+    _, db, _ = env
+    begin = data.start("disk-health", "91-4", "2026-01-02T06:00:00Z", 900, 2400, "inbox")
+    first = data.finish(
+        "disk-health", "91-4", "2026-01-02T06:01:00Z", "failed", "sdd is full.", 86400, 60,
+        needs_human="Free space on sdd.", blocked="sdd", note="Stopped early.",
+    )  # fmt: skip
+    again = {
+        "_time": "2026-01-02T06:02:00Z", "_msg": "sdd was cleared.", "loop": "disk-health",
+        "event": "finish", "run": "91-4", "outcome": "changed",
+    }  # fmt: skip
+    for order in itertools.permutations([begin, first, again]):
+        db.run("DELETE FROM loop_runs")
+        for records in (order, order, order[::-1]):  # and read again, in either order
+            for rec in records:
+                sweep.store(db, [rec])
+            row = run_of(db, "91-4")
+            assert (row["outcome"], row["summary"]) == ("changed", "sdd was cleared.")
+            assert (row["finished"], row["at"]) == (again["_time"], begin["_time"])
+            empty = ("needs_human", "blocked", "note", "state", "duration_s")
+            assert not any(row[name] for name in empty)
+            named = {**dict(row), "loop_name": "Disk health"}
+            assert view.alert_message(named) == ("Disk health", "sdd was cleared.")
+
+
+def test_a_corrected_finish_without_a_shared_field_keeps_the_starts(env):
+    _, db, _ = env
+    begin = data.start("disk-health", "91-5", "2026-01-02T06:00:00Z", 900, 2400, "inbox")
+    first, again = (
+        {"_time": f"2026-01-02T06:0{n}:00Z", "_msg": outcome, "loop": "disk-health",
+         "event": "finish", "run": "91-5", "outcome": outcome}
+        for n, outcome in enumerate(["failed", "changed"], 1)
+    )  # fmt: skip
+    for order in itertools.permutations([begin, first, again]):
+        db.run("DELETE FROM loop_runs")
+        sweep.store(db, order)
+        row = run_of(db, "91-5")
+        assert (row["outcome"], row["sources"], row["max_age_s"], row["session"]) == (
+            "changed", "inbox", 2400, "session-91-5",
+        )  # fmt: skip
+
+
+def test_a_corrected_finish_leaves_the_report_alone(env):
+    _, db, _ = env
+    report = {"_time": "2026-01-02T06:01:30Z", "loop": "disk-health", "event": "report",
+              "run": "91-6", "report": "Checked 4 disks."}  # fmt: skip
+    first, again = (
+        data.finish("disk-health", "91-6", f"2026-01-02T06:0{n}:00Z", outcome, outcome, 86400, 1)
+        for n, outcome in enumerate(["failed", "changed"], 1)
+    )
+    for order in itertools.permutations([report, first, again]):
+        db.run("DELETE FROM loop_runs")
+        sweep.store(db, order)
+        row = run_of(db, "91-6")
+        assert (row["outcome"], row["report"]) == ("changed", "Checked 4 disks.")
+
+
 def test_a_missed_time_is_a_row_of_its_own_and_a_retire_marks_the_loop(env):
     _, db, _ = env
     sweep.store(db, data.RECORDS)
@@ -175,6 +234,19 @@ def test_skipped_records_neither_create_loops_nor_move_first_seen(env):
     assert [tuple(r) for r in db.all("SELECT slug, first_seen FROM loops")] == [
         (good["loop"], good["_time"])
     ]
+
+
+@pytest.mark.parametrize("broken", [{"run": ""}, {"run": None}, {"run": 7}, {"event": "pass"}])
+def test_a_record_without_a_run_or_a_known_event_leaves_its_loop_as_it_was(env, broken):
+    _, db, _ = env
+    good = data.start("mail-poll", "9-7", "2026-01-02T10:00:00Z", 900, 2400)
+    odd = {**good, "_time": "2026-01-01T10:00:00Z", **broken}
+    records = [odd, {**odd, "loop": "new-loop"}, good, odd]
+    assert sweep.store(db, records) == (1, 3)
+    assert [tuple(r) for r in db.all("SELECT slug, first_seen FROM loops")] == [
+        ("mail-poll", good["_time"])
+    ]
+    assert [r["run"] for r in db.all("SELECT run FROM loop_runs")] == ["9-7"]
 
 
 def test_a_read_is_stored_whole_or_not_at_all(env, monkeypatch):

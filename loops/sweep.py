@@ -50,8 +50,8 @@ FINISH = (
     "max_age_s",
     "duration_s",
 )
-# What only a finish writes, so all of it goes when a signed finish takes the place of one that
-# was not checked.
+# What only a finish writes: the finish that stays replaces all of it, also with empty values, so
+# nothing of an earlier finish (a request it made, say) is left beside a later one's outcome.
 FINISH_ONLY = ("summary", *(n for n in FINISH if n not in START))
 EVENTS = ("start", "finish", "report", "retire", "missed", "prices")
 REFUSED_LOGGED = 50  # kinds of refused record named in one log line
@@ -81,13 +81,15 @@ def _value(rec: dict, name: str) -> str | int:
 
 def _upsert(c, loop: str, run: str, at: str, cols: dict, event: str = "") -> None:
     """Write one record's own columns into its run's row. Empty values are left out, so a
-    record never blanks what another record of the same run stored. A run's row is dated by
+    record never blanks what another kind of record of the same run stored; only what a finish
+    alone writes (``FINISH_ONLY``) is replaced whole by the finish that stays. A run's row is dated by
     its start; what a start and a finish both carry (sources, session, allowance) is the
     finish's, whichever arrives first, so the order records are read in never matters.
     Of two signed records of one ``event`` the one signed last stays, and one that was not
     checked never takes the place of a signed one."""
     start = event == "start"
-    names = [k for k, v in cols.items() if v not in ("", 0)]
+    whole = FINISH_ONLY if event == "finish" else ()
+    names = [k for k, v in cols.items() if v not in ("", 0) or k in whole]
     sets = [f"{n} = excluded.{n}" for n in names if not (start and n in FINISH)]
     if start:
         sets.append("at = excluded.at")
@@ -180,13 +182,6 @@ def _store(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
         cols = {"started": at, "start_signed": signed_at, **{n: _value(rec, n) for n in START}}
         _upsert(c, loop, run[:80], at, cols, event)
     elif event == "finish":
-        if signed_at:
-            blank = ", ".join(f"{n} = {0 if n in NUMBERS else repr('')}" for n in FINISH_ONLY)
-            c.execute(  # column names from this module, never from a record
-                f"UPDATE loop_runs SET {blank}"  # nosec B608
-                " WHERE loop = ? AND run = ? AND finished != '' AND finish_signed = ''",
-                (loop, run[:80]),
-            )
         cols = {"finished": at, "finish_signed": signed_at, "summary": _value(rec, "_msg")}
         _upsert(c, loop, run[:80], at, {**cols, **{n: _value(rec, n) for n in FINISH}}, event)
     else:
