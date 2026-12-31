@@ -7,8 +7,9 @@ import json
 from pathlib import Path
 
 import pytest
-from loops import web
+from loops import sweep, web
 
+from . import data
 from .conftest import HOST
 
 FIXTURES = Path(__file__).parent / "fixtures" / "phone"
@@ -307,3 +308,57 @@ def test_questions_are_read_before_findings_on_run_and_loop(made):
     for path in ("/runs/2", "/loops/disk-health"):
         page = app.get(path).text
         assert page.index("Move the files?") < page.index("A longer finding.")
+
+
+def revisions(client):
+    """Each run Today and Needs you open, with the Report's revision each list gives for it."""
+    today, needs = (client.get(ROUTES["today"]).json(), client.get(ROUTES["needs"]).json())
+    rows = today["attention"] + today["updates"]
+    return (
+        {i["run_id"]: i["report_revision"] for i in rows if i["run_id"]},
+        {i["needs_run_id"]: i["needs_report_revision"] for i in needs["items"]},
+    )
+
+
+def without_revisions(answer):
+    def keep(found):
+        return {k: v for k, v in found.items() if not k.endswith("report_revision")}
+
+    return json.loads(json.dumps(answer), object_hook=keep)
+
+
+@pytest.mark.parametrize("asks", ["Renew it", ""], ids=["in both lists", "in Today alone"])
+def test_a_late_report_changes_its_runs_revision_once(made, asks):
+    client, db, _ = made
+    done = data.finish("late", "1", "2026-01-02T11:58:00Z", "changed", "News", 86400, 9)
+    sweep.store(db, [{**done, "needs_human": asks}])
+    run = db.one("SELECT id FROM loop_runs WHERE loop = 'late'")["id"]
+    lists = [client.get(ROUTES[n]).json() for n in ("today", "needs")]
+    before = revisions(client)
+    assert (
+        before[0][run] is None and before[1].get(run) is None and (run in before[1]) == bool(asks)
+    )
+
+    report = {"_time": "2026-01-02T11:58:04Z", "loop": "late", "event": "report", "run": "1"}
+    sweep.store(db, [{**report, "report": "Checked **4** disks"}])
+    after = revisions(client)
+    assert after[0][run] and (after[1].get(run) == after[0][run]) == bool(asks)
+    # The revision is the only thing in the two lists that tells the phone; no other run's moves.
+    assert [without_revisions(client.get(ROUTES[n]).json()) for n in ("today", "needs")] == [
+        without_revisions(a) for a in lists
+    ]
+    for old, new in zip(before, after):
+        assert {**old, run: None} == {**new, run: None}
+
+    # The next read overlaps the last one and stores the same records again.
+    sweep.store(db, [{**report, "report": "Checked **4** disks"}, {**done, "needs_human": asks}])
+    assert revisions(client) == after
+    sweep.store(db, [{**report, "report": "Checked **5** disks"}])
+    assert revisions(client)[0][run] not in (None, after[0][run])
+
+
+def test_a_row_with_no_run_or_no_report_has_no_revision(client):
+    today = client.get(ROUTES["today"]).json()
+    for item in today["attention"] + today["updates"]:
+        has = item["run_id"] and client.get(f"/api/v1/runs/{item['run_id']}").json()["has_report"]
+        assert bool(item["report_revision"]) == bool(has)
