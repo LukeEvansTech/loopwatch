@@ -34,6 +34,12 @@ A loop is **stale** when its last successful run (or, with none, its first recor
 than the allowance its records name; only the outcomes `changed` and `nothing` are successes.
 A start with no finish shows as running until that allowance has passed.
 
+A loop is **retired** when a retire record is newer than its last start. A loop deleted from the
+catalogue without one counts as retired once it has sent no record for 28 days, as the recorder's
+own status and the stale alert then no longer have it: its last failure or request leaves Today and
+Needs you, and its runs stay. This needs a good read of the catalogue after its last record and of
+the log store after the 28 days. If it sends a record or is in the catalogue again, it is a loop again.
+
 The report is written by an agent that may have read mail and web pages, so it is drawn from a
 small Markdown subset (headings, paragraphs, lists, bold, italics, code, tables) with
 everything escaped. Markdown links and images stay plain text. A bare `https://` address, in a

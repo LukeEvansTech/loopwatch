@@ -264,6 +264,25 @@ def run_detail(row: Any, at: dt.datetime, tz: str) -> dict[str, Any]:
     }
 
 
+def _silence(db: DB, slug: str) -> dict[str, Any]:
+    """What ``status.dropped`` reads for a loop the catalogue does not list. A refused record
+    counts as one: a loop that still sends them must stay in sight."""
+    row = db.one(
+        "SELECT MAX(t) t FROM (SELECT MAX(at) t FROM loop_runs WHERE loop = ?"
+        " UNION ALL SELECT MAX(finished) FROM loop_runs WHERE loop = ?"
+        " UNION ALL SELECT MAX(at) FROM price_reads WHERE loop = ?"
+        " UNION ALL SELECT MAX(at) FROM record_checks WHERE loop = ?)",
+        *[slug] * 4,
+    )
+    last = row["t"] or ""
+    # Never read, or not since the loop's last record: its absence says nothing.
+    listed_at, read_at = (
+        dt.datetime.fromtimestamp(float(db.get(k, 0)), dt.timezone.utc).strftime(status.FORMAT)
+        for k in ("catalogue_read_at", "logs_read_at")
+    )
+    return {"delisted": listed_at > last, "last_record": last, "read_at": read_at}
+
+
 def facts(db: DB, loop: Any) -> tuple[status.Facts, Any, Any]:
     """What the freshness rule reads for one loop, with its newest finish and newest run. Each
     query reads from the newest row back through an index, however many runs a loop has."""
@@ -297,6 +316,7 @@ def facts(db: DB, loop: Any) -> tuple[status.Facts, Any, Any]:
         outcome=finish["outcome"] if finish else "",
         open_started=newest["started"] if still else "",
         open_max_age_s=newest["max_age_s"] if still else 0,
+        **({} if loop["listed"] else _silence(db, slug)),
     )
     return found, finish, newest
 
