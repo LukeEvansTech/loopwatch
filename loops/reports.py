@@ -47,10 +47,11 @@ class _Read:
 @dataclasses.dataclass
 class Tally:
     """What a loop's runs add up to. ``outcomes`` counts them by ``view.outcome``'s key; the
-    rest count finished runs only."""
+    rest count the runs with a finish record, whatever outcome it gave."""
 
     name: str = ""
     outcomes: collections.Counter[str] = dataclasses.field(default_factory=collections.Counter)
+    finished: int = 0
     asked: int = 0
     seconds: int = 0
     timed: int = 0
@@ -58,10 +59,6 @@ class Tally:
     @property
     def due(self) -> int:
         return self.outcomes.total() - self.outcomes["running"]
-
-    @property
-    def finished(self) -> int:
-        return self.due - self.outcomes["missed"] - self.outcomes["unfinished"]
 
     @property
     def ok(self) -> int:
@@ -105,6 +102,7 @@ def figures(loops: list[Tally], covers: dt.date, retired: int) -> dict[str, Any]
     both = Tally()
     for one in loops:
         both.outcomes.update(one.outcomes)
+        both.finished += one.finished
         both.asked += one.asked
         both.seconds += one.seconds
         both.timed += one.timed
@@ -231,7 +229,7 @@ def agent_weeks(weeks: list[dict[str, Any]], spent: dict[dt.date, list[int]]) ->
     totals = [spent.get(dt.date.fromisoformat(week["at"]), [0, 0, 0]) for week in weeks]
     one = fk.panel(
         "",
-        [(week["at"], round(seconds / 3600, 2)) for week, (seconds, *_) in zip(weeks, totals)],
+        [(week["at"], round(seconds / 3600, 4)) for week, (seconds, *_) in zip(weeks, totals)],
         sentence=_against([seconds for seconds, *_ in totals]) if totals else "",
         empty=NO_WEEK,
         join=True,
@@ -251,7 +249,7 @@ def build(
 ) -> list[dict[str, Any]]:
     """Every section, the most telling first, each read on the one connection ``mount`` gives.
     ``now`` is for a test that must not hang on the clock."""
-    at = now or view.now()
+    at = (now or view.now()).astimezone(dt.timezone.utc)  # stored times are UTC text
     zone = ZoneInfo(tz)
     first = _monday(at.astimezone(zone).date()) - dt.timedelta(weeks=WEEKS)
     since = dt.datetime.combine(first, dt.time(), zone).astimezone(dt.timezone.utc)
@@ -280,8 +278,9 @@ def build(
             failed.append(run["at"])
         elif key == "missed":
             missed.append(run["at"])
-        if key in ("missed", "running", "unfinished"):
+        if run["missed"] or not run["finished"]:
             continue
+        one.finished += 1
         one.asked += run["asked"]
         day = _day(run["at"], zone)
         week = spent.setdefault(_monday(day), [0, 0, 0]) if day else [0, 0, 0]

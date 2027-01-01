@@ -160,8 +160,8 @@ def test_agent_time_each_week_is_in_hours_over_the_whole_weeks(seeded):
     # the week the records begin and the week in progress are part weeks
     assert [(p["at"], p["value"]) for p in panel["points"]] == [
         ("2025-12-08", 3.7),
-        ("2025-12-15", 3.79),
-        ("2025-12-22", 3.72),
+        ("2025-12-15", 3.7917),
+        ("2025-12-22", 3.7167),
     ]
     assert panel["points"][-1]["label"] == "Week of 22 Dec 2025 · 3 h 43 min · 18 runs"
     assert panel["sentence"] == (
@@ -219,6 +219,23 @@ def test_a_section_draws_ten_loops_and_says_the_rest_in_its_note(blank):
     )
     assert rows(time)[0] == ("Loop 11", "2 h 24 min · 12 runs")
     assert " 2 more loops took 36 min between them." in time["note"]
+
+
+def test_a_finish_with_no_outcome_still_has_its_request_and_its_time(blank):
+    _, db = blank
+    db.run("INSERT INTO loops (slug, name, listed) VALUES ('odd-loop', 'Odd loop', 1)")
+    add(db, "odd-loop", "2025-12-30", "C", 90)
+    db.run("UPDATE loop_runs SET outcome = ''")  # the Runs page calls it No finish
+    tiles = {i["label"]: (i["value"], i.get("note")) for i in section(db, "Runs")["items"]}
+    assert tiles["Succeeded"] == ("0%", "0 of 1 due")
+    assert tiles["Needed you"] == ("1", "100% of finished runs")
+    assert tiles["Agent time"] == ("1 min", "1 run timed")
+
+
+def test_the_clock_may_be_in_any_zone(seeded):
+    east = NOW.astimezone(dt.timezone(dt.timedelta(hours=9)))
+    with seeded[1].tx() as con:
+        assert reports.build(con, now=east) == built(seeded[1])
 
 
 def test_a_run_outside_the_twelve_weeks_and_this_one_is_in_no_figure(seeded):
