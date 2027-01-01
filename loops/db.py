@@ -130,7 +130,8 @@ def migrate(c: sqlite3.Connection) -> None:
     # At every start, so one that was cut off after the column was added is put right.
     slugs = [row["slug"] for row in c.execute("SELECT slug FROM loops WHERE name = ''")]
     c.executemany(
-        "UPDATE loops SET name = ? WHERE slug = ?", [(catalogue.spoken(s), s) for s in slugs]
+        "UPDATE loops SET name = ? WHERE slug = ?",
+        [(catalogue.spoken(s), s) for s in slugs],
     )
 
 

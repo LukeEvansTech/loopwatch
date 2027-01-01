@@ -31,7 +31,9 @@ DELIVERED = (
     " AND s.count IS NOT NULL)"
 )
 RETENTION_S = 28 * 86400  # what the log store keeps: the first read takes all of it
-OVERLAP_S = 3600  # each read goes back past the last good one, so a late record is not lost
+OVERLAP_S = (
+    3600  # each read goes back past the last good one, so a late record is not lost
+)
 CATALOGUE_EVERY_S = 3600  # the catalogue changes rarely and GitHub's budget is shared
 REPORT_MAX = 200_000  # characters; the recorder allows 100,000 bytes
 TEXT_MAX = 20_000
@@ -55,7 +57,9 @@ FINISH = (
 FINISH_ONLY = ("summary", *(n for n in FINISH if n not in START))
 EVENTS = ("start", "finish", "report", "retire", "missed", "prices")
 REFUSED_LOGGED = 50  # kinds of refused record named in one log line
-UNKNOWN = "(unknown)"  # in the counts, a name the app does not know; never a loop's name
+UNKNOWN = (
+    "(unknown)"  # in the counts, a name the app does not know; never a loop's name
+)
 NUMBERS = ("max_age_s", "every_s", "duration_s")
 SECONDS_MAX = 10 * 365 * 86400  # ten years; a longer time is not one a loop means
 EARLIEST = dt.datetime(2000, 1, 1, tzinfo=dt.timezone.utc)
@@ -98,16 +102,29 @@ def _upsert(c, loop: str, run: str, at: str, cols: dict, event: str = "") -> Non
             for n in names
             if n in FINISH
         ]
-    elif event == "finish":  # with no start known the run is dated by the finish that stays
-        sets.append("at = CASE WHEN loop_runs.started = '' THEN excluded.at ELSE loop_runs.at END")
+    elif (
+        event == "finish"
+    ):  # with no start known the run is dated by the finish that stays
+        sets.append(
+            "at = CASE WHEN loop_runs.started = '' THEN excluded.at ELSE loop_runs.at END"
+        )
     then = f"UPDATE SET {', '.join(sets)}" if sets else "NOTHING"
     if sets and event:
         newer = [f"{event}_signed"]
-        if event == "finish":  # it can be sent twice, and the log store answers in no set order
+        if (
+            event == "finish"
+        ):  # it can be sent twice, and the log store answers in no set order
             newer.append("finished")
-        ours, theirs = (", ".join(f"{t}.{n}" for n in newer) for t in ("excluded", "loop_runs"))
+        ours, theirs = (
+            ", ".join(f"{t}.{n}" for n in newer) for t in ("excluded", "loop_runs")
+        )
         then += f" WHERE ({ours}) >= ({theirs})"
-    into = ["loop", "run", "at", *names]  # column names from this module, never from a record
+    into = [
+        "loop",
+        "run",
+        "at",
+        *names,
+    ]  # column names from this module, never from a record
     c.execute(
         f"INSERT INTO loop_runs ({', '.join(into)}) VALUES ({', '.join('?' * len(into))})"  # nosec B608
         f" ON CONFLICT(loop, run) DO {then}",
@@ -123,7 +140,9 @@ def _due_in_range(due: str, at: str) -> bool:
     return EARLIEST <= when <= sent + dt.timedelta(days=1)
 
 
-def store(db: DB, records: list[dict], signed_at: list[str] | None = None) -> tuple[int, int]:
+def store(
+    db: DB, records: list[dict], signed_at: list[str] | None = None
+) -> tuple[int, int]:
     """Store records; (how many were stored, how many were skipped: not in the agreed shape, or
     not storable). Storing the same record again changes nothing: a row is keyed on its loop and
     run, and each kind of record writes only its own columns. ``signed_at`` has, for each record,
@@ -154,7 +173,11 @@ def _store_one(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
 
 def _store(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
     """Store one record. False when it is not in the agreed shape."""
-    loop, event, at = rec.get("loop"), rec.get("event"), signed_at or stamp(rec.get("_time"))
+    loop, event, at = (
+        rec.get("loop"),
+        rec.get("event"),
+        signed_at or stamp(rec.get("_time")),
+    )
     run = rec.get("run")
     if not (isinstance(loop, str) and catalogue.SLUG.fullmatch(loop) and at):
         return False
@@ -164,7 +187,10 @@ def _store(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
         " WHERE loops.first_seen = '' OR excluded.first_seen < loops.first_seen",
         (loop, catalogue.spoken(loop), at),
     )
-    c.execute("UPDATE loops SET last_record = ? WHERE slug = ? AND last_record < ?", (at, loop, at))
+    c.execute(
+        "UPDATE loops SET last_record = ? WHERE slug = ? AND last_record < ?",
+        (at, loop, at),
+    )
     if event == "retire":
         c.execute(
             "UPDATE loops SET retired_at = ? WHERE slug = ? AND retired_at < ?",
@@ -177,16 +203,36 @@ def _store(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
         _upsert(c, loop, f"missed-{due}", due, {"missed": 1})
     elif event == "prices":
         return prices.store(c, loop, rec)
-    elif event not in ("start", "finish", "report") or not (isinstance(run, str) and run):
+    elif event not in ("start", "finish", "report") or not (
+        isinstance(run, str) and run
+    ):
         return False
     elif event == "start":
-        cols = {"started": at, "start_signed": signed_at, **{n: _value(rec, n) for n in START}}
+        cols = {
+            "started": at,
+            "start_signed": signed_at,
+            **{n: _value(rec, n) for n in START},
+        }
         _upsert(c, loop, run[:80], at, cols, event)
     elif event == "finish":
-        cols = {"finished": at, "finish_signed": signed_at, "summary": _value(rec, "_msg")}
-        _upsert(c, loop, run[:80], at, {**cols, **{n: _value(rec, n) for n in FINISH}}, event)
+        cols = {
+            "finished": at,
+            "finish_signed": signed_at,
+            "summary": _value(rec, "_msg"),
+        }
+        _upsert(
+            c,
+            loop,
+            run[:80],
+            at,
+            {**cols, **{n: _value(rec, n) for n in FINISH}},
+            event,
+        )
     else:
-        cols = {"report": str(rec.get("report") or "")[:REPORT_MAX], "report_signed": signed_at}
+        cols = {
+            "report": str(rec.get("report") or "")[:REPORT_MAX],
+            "report_signed": signed_at,
+        }
         _upsert(c, loop, run[:80], at, cols, event)
     return True
 
@@ -195,16 +241,22 @@ def _known(value: Any, names: Collection[str]) -> str:
     return value if isinstance(value, str) and value in names else UNKNOWN
 
 
-def checked(db: DB, s: Settings, records: list[dict], now: float) -> tuple[list[dict], list[str]]:
+def checked(
+    db: DB, s: Settings, records: list[dict], now: float
+) -> tuple[list[dict], list[str]]:
     """The records to take and, for each, the time it was signed or "". The rest are refused:
     counted for each loop, and named in the log with the reason. Without a key every record is
     taken and nothing is counted."""
     if not s.checks_records:
-        db.run("DELETE FROM record_checks")  # else an old refusal would stay on the pages
+        db.run(
+            "DELETE FROM record_checks"
+        )  # else an old refusal would stay on the pages
         return records, [""] * len(records)
     taken: list[dict] = []
     times: list[str] = []
-    slugs = {row["slug"] for row in db.all("SELECT slug FROM loops")} | set(s.record_keys)
+    slugs = {row["slug"] for row in db.all("SELECT slug FROM loops")} | set(
+        s.record_keys
+    )
     latest = dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime(FORMAT)
     # (loop, event, result) -> how many, and the time and reason of the newest
     found: dict[tuple[str, str, str], tuple[int, str, str]] = {}
@@ -283,7 +335,10 @@ def read_logs(db: DB, s: Settings) -> tuple[int, bool]:
 
 
 def catalogue_due(db: DB, s: Settings) -> bool:
-    return bool(s.repo) and time.time() - float(db.get("catalogue_read_at", 0)) >= CATALOGUE_EVERY_S
+    return (
+        bool(s.repo)
+        and time.time() - float(db.get("catalogue_read_at", 0)) >= CATALOGUE_EVERY_S
+    )
 
 
 def read_catalogue(db: DB, s: Settings) -> tuple[int, bool]:
@@ -303,7 +358,12 @@ def store_catalogue(db: DB, found: dict[str, dict[str, str]]) -> None:
             " ON CONFLICT(slug) DO UPDATE SET name = excluded.name, purpose = excluded.purpose,"
             " schedule = excluded.schedule, listed = 1",
             [
-                (slug, f.get("name") or catalogue.spoken(slug), f["purpose"], f["schedule"])
+                (
+                    slug,
+                    f.get("name") or catalogue.spoken(slug),
+                    f["purpose"],
+                    f["schedule"],
+                )
                 for slug, f in found.items()
             ],
         )
@@ -323,7 +383,9 @@ def start(db: DB, s: Settings, trigger: str = "manual") -> bool | str:
 
 def _run(db: DB, s: Settings, trigger: str) -> int:
     run_id = runs.start(db, trigger)
-    jobs: list[tuple[str, Callable[[], tuple[int, bool]]]] = [(RECORDS, lambda: read_logs(db, s))]
+    jobs: list[tuple[str, Callable[[], tuple[int, bool]]]] = [
+        (RECORDS, lambda: read_logs(db, s))
+    ]
     # A failed catalogue read leaves its time alone, so it is tried again at the next read.
     if catalogue_due(db, s) or (trigger == "manual" and s.repo):
         jobs.append((CATALOGUE, lambda: read_catalogue(db, s)))
@@ -336,11 +398,15 @@ def _run(db: DB, s: Settings, trigger: str) -> int:
             except Exception as e:  # pylint: disable=broad-exception-caught
                 # A failed read is not an empty one: record it and leave its data alone.
                 log.warning("%s not read: %s", name, _why(e))
-                runs.source(db, run_id, name, error=_why(e), seconds=time.monotonic() - began)
+                runs.source(
+                    db, run_id, name, error=_why(e), seconds=time.monotonic() - began
+                )
                 continue
             if name == RECORDS:
                 records_at = db.get("logs_read_at", None)
-            runs.source(db, run_id, name, count, None, time.monotonic() - began, partial)
+            runs.source(
+                db, run_id, name, count, None, time.monotonic() - began, partial
+            )
         if records_at is not None:
             alerts.dispatch(db, s, records_at)
         runs.finish(db, run_id, common=s.common, noun="read", path="/reads")

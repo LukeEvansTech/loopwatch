@@ -63,7 +63,14 @@ def finish(run="9-1", outcome="changed", at=AT, loop=A, **more):
 
 
 def event(name, at=AT, loop=A, run="9-1", **more):
-    return {"_time": stamp(at), "_msg": name, "loop": loop, "event": name, "run": run, **more}
+    return {
+        "_time": stamp(at),
+        "_msg": name,
+        "loop": loop,
+        "event": name,
+        "run": run,
+        **more,
+    }
 
 
 @pytest.fixture(name="read")
@@ -106,7 +113,9 @@ def run_of(db, run="9-1", loop=A):
 
 
 def counted(db):
-    found = db.all("SELECT loop, result, SUM(n) n FROM record_checks GROUP BY loop, result")
+    found = db.all(
+        "SELECT loop, result, SUM(n) n FROM record_checks GROUP BY loop, result"
+    )
     return {(r["loop"], r["result"]): r["n"] for r in found if r["n"]}
 
 
@@ -115,7 +124,9 @@ def today(db, at=NOW):
 
 
 def attention(db, at=NOW):
-    return {i["slug"]: (i["badge_label"], i["summary"]) for i in today(db, at)["attention"]}
+    return {
+        i["slug"]: (i["badge_label"], i["summary"]) for i in today(db, at)["attention"]
+    }
 
 
 # The rule
@@ -171,14 +182,18 @@ def test_a_signature_that_does_not_fit_is_refused_in_both_modes(change, reason):
             signed.check({**EXAMPLE, **change}, "loops", (TEST_KEY,), refuse, NOW)
 
 
-@pytest.mark.parametrize("label", [b"loops/pass/1", b"loops/run/2", b"other/run/1", b"loops/run"])
+@pytest.mark.parametrize(
+    "label", [b"loops/pass/1", b"loops/run/2", b"other/run/1", b"loops/run"]
+)
 def test_the_signature_of_another_kind_of_record_does_not_fit(label, monkeypatch):
     real = signed.hmac.new
     with monkeypatch.context() as m:
         m.setattr(
             signed.hmac,
             "new",
-            lambda key, text, how: real(key, text.replace(b"loops/run/1", label, 1), how),
+            lambda key, text, how: real(
+                key, text.replace(b"loops/run/1", label, 1), how
+            ),
         )
         rec = sign(bare(EXAMPLE))
     with pytest.raises(signed.Refused, match="^wrong signature$"):
@@ -224,7 +239,9 @@ def test_without_a_key_every_record_is_taken_and_nothing_is_counted(read):
     wrong = {**sign(finish("9-2")), "sig": SIG}
     db, got = read(start(), finish(), wrong, key="")
     assert got == (3, False) and not counted(db) and not attention(db)
-    assert not db.all("SELECT 1 FROM loop_runs WHERE start_signed != '' OR finish_signed != ''")
+    assert not db.all(
+        "SELECT 1 FROM loop_runs WHERE start_signed != '' OR finish_signed != ''"
+    )
 
 
 def test_each_kind_of_record_is_taken_or_refused_and_the_rest_are_read(read, caplog):
@@ -266,7 +283,9 @@ def test_every_event_is_checked(read):
     assert got == (0, True) and not rows(db)
     db, got = read(*[sign(r) for r in records], unsigned="refuse")
     assert got == (6, False) and run_of(db)["report"] == "# Findings"
-    assert db.one("SELECT retired_at FROM loops WHERE slug = ?", B)["retired_at"] == stamp(AT)
+    assert db.one("SELECT retired_at FROM loops WHERE slug = ?", B)[
+        "retired_at"
+    ] == stamp(AT)
 
 
 def test_a_loop_with_its_own_key_is_held_to_it(read):
@@ -274,7 +293,9 @@ def test_a_loop_with_its_own_key_is_held_to_it(read):
     shared = "one-more-made-up-key-" * 2
     own = [sign(finish("1-1")), sign(finish("1-2", loop=B), key=OTHER_KEY)]
     crossed = sign(finish("1-3", loop=B))  # with A's key, naming B
-    db, got = read(*own, crossed, sign(finish("1-4"), key=shared), key=shared, keys=keys)
+    db, got = read(
+        *own, crossed, sign(finish("1-4"), key=shared), key=shared, keys=keys
+    )
     assert got == (2, True)
     assert counted(db) == {
         (A, "signed"): 1,
@@ -284,7 +305,9 @@ def test_a_loop_with_its_own_key_is_held_to_it(read):
     }
     assert not run_of(db, "1-3", B) and not run_of(db, "1-4")
     # The shared key is for the loops with none of their own.
-    db, got = read(sign(finish("1-5", loop="cert-watch"), key=shared), key=shared, keys=keys)
+    db, got = read(
+        sign(finish("1-5", loop="cert-watch"), key=shared), key=shared, keys=keys
+    )
     assert got == (1, False) and run_of(db, "1-5", "cert-watch")["finish_signed"]
 
 
@@ -293,15 +316,22 @@ def test_a_loop_without_a_key_does_not_look_healthy_under_refuse(read, caplog):
     db, _ = read(finish("1-1", "nothing", loop=B, at=AT - 3600), key="", keys=keys)
     assert run_of(db, "1-1", B) and not attention(db)
     with caplog.at_level(logging.WARNING):
-        db, got = read(sign(finish("1-2", loop=B)), key="", keys=keys, unsigned="refuse")
+        db, got = read(
+            sign(finish("1-2", loop=B)), key="", keys=keys, unsigned="refuse"
+        )
     assert got == (0, True) and counted(db) == {(B, "refused"): 1}
     assert "'mail-poll finish: no key for this loop': 1" in caplog.text
     words = "A record with this loop's name was not taken: no key for this loop."
     assert attention(db) == {B: ("Not taken", words)}
     # Past its allowance it is stale, as when no record came at all.
     late = AT + 43800
-    db, _ = read(finish("1-3", loop=B, at=late), key="", keys=keys, unsigned="refuse", now=late)
-    assert attention(db, late)[B] == ("Stale", "No successful run within the expected time.")
+    db, _ = read(
+        finish("1-3", loop=B, at=late), key="", keys=keys, unsigned="refuse", now=late
+    )
+    assert attention(db, late)[B] == (
+        "Stale",
+        "No successful run within the expected time.",
+    )
     # Once the app has its key, the next record puts it right.
     keys += f" {B}={OTHER_KEY}"
     late += 60
@@ -397,7 +427,11 @@ def test_a_run_without_a_start_is_dated_by_the_finish_that_stays(read):
 def test_what_was_stored_before_stays_and_an_old_unsigned_record_changes_nothing(read):
     db, _ = read(start(), finish(), event("report", report="Kept"), key="")
     before = rows(db)
-    late = [finish("9-1", "failed", AT + 5), finish("9-0", at=AT - 600), event("retire", AT + 9)]
+    late = [
+        finish("9-1", "failed", AT + 5),
+        finish("9-0", at=AT - 600),
+        event("retire", AT + 9),
+    ]
     db, got = read(*late, unsigned="refuse")
     assert got == (0, True) and rows(db) == before
 
@@ -417,7 +451,15 @@ def test_a_new_key_reads_again_what_an_earlier_read_refused(read):
     read(rec, key="", now=NOW + 1800)
     # All of it with a new key, with none any more and when unsigned records are accepted again.
     everything, short = sweep.RETENTION_S, sweep.OVERLAP_S + 300
-    assert read.asked == [everything, short, everything, short, everything, short, everything]
+    assert read.asked == [
+        everything,
+        short,
+        everything,
+        short,
+        everything,
+        short,
+        everything,
+    ]
 
 
 @pytest.mark.parametrize("shared", [TEST_KEY, ""])
@@ -457,19 +499,26 @@ def test_the_keys_of_a_loop(settings):
         LOOPS_UNSIGNED_RECORDS="refuse",
     )
     assert s.checks_records and s.refuse_unsigned
-    assert s.keys_for(A) == (OTHER_KEY,) and s.keys_for(B) == (TEST_KEY, f"{OTHER_KEY}==")
+    assert s.keys_for(A) == (OTHER_KEY,) and s.keys_for(B) == (
+        TEST_KEY,
+        f"{OTHER_KEY}==",
+    )
     assert s.keys_for("cert-watch") == (TEST_KEY, OTHER_KEY)
     assert TEST_KEY not in repr(s) and OTHER_KEY not in repr(s)
 
 
 def test_settings_that_cannot_work_stop_the_app(settings):
-    with pytest.raises(ValueError, match="needs LOOPS_RECORD_KEYS or LOOPS_RECORD_KEY$"):
+    with pytest.raises(
+        ValueError, match="needs LOOPS_RECORD_KEYS or LOOPS_RECORD_KEY$"
+    ):
         settings(LOOPS_UNSIGNED_RECORDS="refuse")
     for word in ("refused", "true", "no"):
         with pytest.raises(ValueError, match="not accept or refuse"):
             settings(LOOPS_UNSIGNED_RECORDS=word, LOOPS_RECORD_KEY=TEST_KEY)
     for bad in ("short", f"{TEST_KEY},", ",", f"{TEST_KEY},short", TEST_KEY + "é"):
-        with pytest.raises(ValueError, match="^LOOPS_RECORD_KEY needs [^:]*in each key$"):
+        with pytest.raises(
+            ValueError, match="^LOOPS_RECORD_KEY needs [^:]*in each key$"
+        ):
             settings(LOOPS_RECORD_KEY=bad)
     good = f"{B}={TEST_KEY}"
     for bad in (
@@ -492,7 +541,10 @@ def series(name, result, value):
 
 def test_the_metrics_and_the_status_line_say_what_was_refused(read):
     db, _ = read(sign(finish()), key="")
-    assert "loops_run_record" not in TestClient(create_app(config.load(), db)).get("/metrics").text
+    assert (
+        "loops_run_record"
+        not in TestClient(create_app(config.load(), db)).get("/metrics").text
+    )
     db, _ = read(sign(finish()), finish("9-2", at=AT + 30), unsigned="refuse")
     client = TestClient(create_app(config.load(), db))
     got = client.get("/metrics").text
