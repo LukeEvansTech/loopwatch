@@ -28,6 +28,7 @@ LOOPS = [  # slug, name, first day, seconds a run took, its runs
     ("backup-check", "Backup check", "2025-12-29", 600, "ncNmn"),
     # retired on the 20th, after its last start: in no figure, whatever it did
     ("link-audit", "Link audit", "2025-12-08", 60, "fffffff fffff"),
+    ("new-loop", "New loop", "2026-01-02", 60, "u"),  # its first run is still going: none due yet
 ]
 OUTCOME = {"c": "changed", "n": "nothing", "p": "partial", "f": "failed", "z": "nothing"}
 
@@ -106,8 +107,8 @@ def test_the_tiles_add_up_the_loops_that_still_run(seeded):
         ("Agent time", "14 h 13 min", "74 runs timed"),
     ]
     assert one["note"] == (
-        "Runs due since Wed 3 Dec 2025, in loops that still run. The page looks back 12 weeks"
-        " at most and leaves 1 retired loop out of every figure."
+        "Runs due since Wed 3 Dec 2025, in loops that still run: this week and at most 12 whole"
+        " weeks before it. 1 retired loop is left out of every figure here."
     )
 
 
@@ -166,6 +167,8 @@ def test_agent_time_each_week_is_in_hours_over_the_whole_weeks(seeded):
     assert panel["sentence"] == (
         "3 h 43 min in the last whole week, against 3 h 47 min in the week before."
     )
+    note = section(seeded[1], "Agent time each week")["note"]
+    assert note.endswith(" 1 finished run has no time recorded and is left out.")
 
 
 def test_failed_and_missed_runs_are_counted_in_whole_weeks(seeded):
@@ -174,6 +177,14 @@ def test_failed_and_missed_runs_are_counted_in_whole_weeks(seeded):
     assert (missed["title"], [p["value"] for p in missed["points"]]) == ("Missed", [1, 0, 2])
     assert failed["points"][0]["at"] == "2025-12-08"  # not the part week the records begin in
     assert missed["sentence"] == "2 runs in the last whole week, against 0 in the week before."
+
+
+def test_a_retired_loop_does_not_say_when_counting_began(seeded):
+    _, db = seeded
+    add(db, "link-audit", "2025-11-03", "f")  # older than any run of a loop that still runs
+    failed = section(db, "Failed and missed runs each week")["panels"][0]
+    assert [p["at"] for p in failed["points"]] == ["2025-12-08", "2025-12-15", "2025-12-22"]
+    assert section(db, "Runs")["note"].startswith("Runs due since Wed 3 Dec 2025,")
 
 
 def test_a_section_draws_ten_loops_and_says_the_rest_in_its_note(blank):
@@ -199,9 +210,10 @@ def test_a_section_draws_ten_loops_and_says_the_rest_in_its_note(blank):
     assert " 2 more loops took 36 min between them." in time["note"]
 
 
-def test_a_run_from_before_the_twelve_weeks_is_in_no_figure(seeded):
+def test_a_run_outside_the_twelve_weeks_and_this_one_is_in_no_figure(seeded):
     _, db = seeded
     add(db, "disk-health", "2025-10-05", "f")  # the Sunday before the first of the twelve weeks
+    add(db, "disk-health", "2026-01-03", "m")  # dated tomorrow: not due yet
     tiles = {i["label"]: i["value"] for i in section(db, "Runs")["items"]}
     assert tiles["Runs due"] == "80" and tiles["Failed or missed"] == "7"
     assert section(db, "Runs")["note"].startswith("Runs due since Mon 6 Oct 2025,")

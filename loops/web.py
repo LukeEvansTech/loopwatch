@@ -298,7 +298,10 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         found = view.needs(db, view.now(), tz, s.repo)
         return {**ctx, "nav": nav, "counts": {"needs": found["count"] or None}, **more}
 
-    reports.mount(app, tpl, db, tz, context=lambda _request: frame("reports"))
+    reports.mount(
+        app, tpl, db, tz, template="reports.html", context=lambda _request: frame("reports")
+    )
+
     pages.runs_page(
         app,
         tpl,

@@ -4,8 +4,8 @@
     {
       "kind": "stats",
       "title": "Runs",
-      "note": "Runs due since Wed 3 Dec 2025, in loops that still run. The page looks back 12 weeks at most and leaves 1 retired loop out of every figure.",
-      "empty": "No run was due in the last 12 weeks in a loop that still runs.",
+      "note": "Runs due since Wed 3 Dec 2025, in loops that still run: this week and at most 12 whole weeks before it. 1 retired loop is left out of every figure here.",
+      "empty": "No loop that still runs had a run due this week or in the 12 before it.",
       "items": [
         {
           "label": "Runs due",
@@ -152,7 +152,7 @@
     {
       "kind": "trend",
       "title": "Agent time each week",
-      "note": "The hours that finished runs took in each whole week, Monday to Sunday.",
+      "note": "The hours that finished runs took in each whole week, Monday to Sunday. 1 finished run has no time recorded and is left out.",
       "empty": "No whole week of runs yet.",
       "panels": [
         {

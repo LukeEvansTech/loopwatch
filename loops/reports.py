@@ -1,7 +1,7 @@
 """The Reports page's figures, as the sections ``fieldkit.reports`` draws and the phone reads.
 
-Every figure covers the same runs: those due since the Monday ``WEEKS`` weeks before this
-week's, in loops that still run. A retired loop is left out of all of them, as it is of Needs
+Every figure covers the same runs: those due this week and in the ``WEEKS`` whole weeks before
+it, in loops that still run. A retired loop is left out of all of them, as it is of Needs
 you. A run is named as the Runs page names it (``view.outcome``), and one still going is not
 due yet. Nothing here knows what a run cost or when a request was dealt with."""
 
@@ -22,7 +22,7 @@ from fieldkit.db import DB
 
 from . import status, view
 
-WEEKS = 12  # how far back the page looks, and the most weeks a chart shows
+WEEKS = 12  # the whole weeks the page looks back, and the most a chart shows
 LEAST = 10  # a share of fewer runs than this moves too far on one run
 TOP = 10  # the bars of a section: the rest are said in its note, as a phone shows one a line
 NO_WEEK = "No whole week of runs yet."
@@ -119,15 +119,16 @@ def figures(loops: list[Tally], covers: dt.date, retired: int) -> dict[str, Any]
         ("Failed or missed", failed + missed, f"{failed:,} failed, {missed:,} missed"),
         ("Agent time", took(both.seconds), f"{pages.count(both.timed, 'run', sep=True)} timed"),
     ]
-    note = f"Runs due since {pages.day(covers)}, in loops that still run. The page looks back"
-    note += f" {WEEKS} weeks at most"
+    note = f"Runs due since {pages.day(covers)}, in loops that still run: this week and at most"
+    note += f" {WEEKS} whole weeks before it."
     if retired:
-        note += f" and leaves {pages.count(retired, 'retired loop')} out of every figure"
+        verb = "is" if retired == 1 else "are"
+        note += f" {pages.count(retired, 'retired loop')} {verb} left out of every figure here."
     return fk.stats(
         "Runs",
         items if both.due else [],
-        note=note + "." if both.due else "",
-        empty=f"No run was due in the last {WEEKS} weeks in a loop that still runs.",
+        note=note if both.due else "",
+        empty=f"No loop that still runs had a run due this week or in the {WEEKS} before it.",
     )
 
 
@@ -183,18 +184,22 @@ def needs(loops: list[Tally]) -> dict[str, Any]:
     )
 
 
+def _untimed(loops: list[Tally]) -> str:
+    """The sentence of a note that says how many finished runs have no time to add."""
+    without = sum(x.finished - x.timed for x in loops)
+    if not without:
+        return " Every finished run has its time recorded."
+    verb = "has no time recorded and is" if without == 1 else "have no time recorded and are"
+    return f" {pages.count(without, 'finished run', sep=True)} {verb} left out."
+
+
 def agent_time(loops: list[Tally]) -> dict[str, Any]:
     timed = sorted((x for x in loops if x.seconds), key=lambda x: -x.seconds)
-    without = sum(x.finished - x.timed for x in loops)
     note = "How long each loop's finished runs took, added up, most first."
     if rest := timed[TOP:]:
         between = took(sum(x.seconds for x in rest))
         note += f" {pages.count(len(rest), 'more loop')} took {between} between them."
-    if without:
-        verb = "has no time recorded and is" if without == 1 else "have no time recorded and are"
-        note += f" {pages.count(without, 'finished run', sep=True)} {verb} left out."
-    else:
-        note += " Every finished run has its time recorded."
+    note += _untimed(loops)
     return fk.bars(
         "Agent time per loop",
         [
@@ -219,7 +224,9 @@ def _against(totals: list[int]) -> str:
     return said + "."
 
 
-def agent_weeks(weeks: list[dict[str, Any]], spent: dict[dt.date, list[int]]) -> dict[str, Any]:
+def agent_weeks(
+    weeks: list[dict[str, Any]], spent: dict[dt.date, list[int]], loops: list[Tally]
+) -> dict[str, Any]:
     """Agent time in each of ``weeks``, the points of the chart beside it, so both show the same
     weeks. ``fieldkit.reports.weekly`` counts things and ``trend`` has no unit, so the chart is
     in hours and its words are written here."""
@@ -235,6 +242,7 @@ def agent_weeks(weeks: list[dict[str, Any]], spent: dict[dt.date, list[int]]) ->
         named = week["label"].split(" · ")[0]  # "Week of 14 Dec 2026"
         point["label"] = f"{named} · {took(seconds)} · {pages.count(runs, 'run', sep=True)}"
     note = "The hours that finished runs took in each whole week, Monday to Sunday."
+    note += _untimed(loops)
     return fk.trend("Agent time each week", [], note=note, empty=NO_WEEK) | {"panels": [one]}
 
 
@@ -256,11 +264,12 @@ def build(
     }
     failed, missed = [], []
     spent: dict[dt.date, list[int]] = {}  # a week's Monday: seconds, and the runs they are of
-    # Bounded by the window, through the index on ``at``: runs are kept for good.
+    # Bounded by the window, through the index on ``at``: runs are kept for good. A record can
+    # be dated a little ahead of the clock, and a run due later is not due yet.
     for run in con.execute(
         "SELECT loop, at, started, finished, missed, outcome, max_age_s, duration_s,"
-        " needs_human != '' AS asked FROM loop_runs WHERE at >= ?",
-        (since.strftime(status.FORMAT),),
+        " needs_human != '' AS asked FROM loop_runs WHERE at >= ? AND at <= ?",
+        (since.strftime(status.FORMAT), at.strftime(status.FORMAT)),
     ):
         one = tallies.get(run["loop"])
         if one is None:
@@ -281,9 +290,12 @@ def build(
             week = spent.setdefault(_monday(day), [0, 0])
             week[0] += run["duration_s"]
             week[1] += 1
-    # The oldest run of all says when counting began. weekly leaves that week out as a part
-    # week, so the stamp is never a point, and the first whole week is not lost.
-    began = con.execute("SELECT MIN(at) t FROM loop_runs").fetchone()["t"]
+    # The oldest run of a loop that still runs says when counting began. weekly leaves that
+    # week out as a part week, so the stamp is never a point, and the first whole week is not
+    # lost. One seek for each loop, through the index on loop and at.
+    oldest = "SELECT MIN(at) t FROM loop_runs WHERE loop = ?"
+    firsts = (con.execute(oldest, (slug,)).fetchone()["t"] for slug in tallies)
+    began = min(filter(None, firsts), default=None)
     weekly = fk.weekly(
         "Failed and missed runs each week",
         {"Failed": ([began] if began else []) + failed, "Missed": missed},
@@ -295,7 +307,7 @@ def build(
         " whole week, Monday to Sunday.",
         empty=NO_WEEK,
     )
-    loops = [one for one in tallies.values() if one.outcomes]  # those with a run in the window
+    loops = [one for one in tallies.values() if one.due]  # those with a run due in the window
     covers = max(first, _day(began, zone) or first)
     return [
         figures(loops, covers, len(known) - len(tallies)),
@@ -303,12 +315,13 @@ def build(
         finds(loops),
         needs(loops),
         agent_time(loops),
-        agent_weeks(weekly["panels"][0]["points"], spent),
+        agent_weeks(weekly["panels"][0]["points"], spent, loops),
         weekly,
     ]
 
 
-def mount(app: Any, templates: Any, db: DB, tz: str, context: Any) -> None:
+def mount(app: Any, templates: Any, db: DB, tz: str, **more: Any) -> None:
     """The Reports page and the phone's route. fieldkit calls ``build`` inside one read
-    transaction, so every query runs on the connection it is given."""
-    fk.mount(app, templates, build=lambda con: build(con, tz=tz), db=db, context=context)
+    transaction, so every query runs on the connection it is given. ``more`` is for
+    ``fieldkit.reports.mount``: the page's template and what is drawn around it."""
+    fk.mount(app, templates, build=lambda con: build(con, tz=tz), db=db, **more)
