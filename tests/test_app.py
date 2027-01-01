@@ -297,7 +297,16 @@ def test_metrics_carry_the_last_good_read_and_the_loop_counts(made):
 def test_the_prompt_itself_is_never_stored(made):
     _, db, _ = made
     columns = {r["name"] for r in db.all("PRAGMA table_info(loops)")}
-    assert columns == {"slug", "first_seen", "retired_at", "purpose", "schedule", "listed", "name"}
+    assert columns == {
+        "slug",
+        "first_seen",
+        "retired_at",
+        "purpose",
+        "schedule",
+        "listed",
+        "name",
+        "last_record",
+    }
 
 
 @pytest.mark.parametrize(
