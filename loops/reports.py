@@ -51,6 +51,7 @@ class Tally:
 
     name: str = ""
     outcomes: collections.Counter[str] = dataclasses.field(default_factory=collections.Counter)
+    going: int = 0  # started, no finish yet and still inside its allowance: not due yet
     finished: int = 0
     asked: int = 0
     seconds: int = 0
@@ -58,7 +59,7 @@ class Tally:
 
     @property
     def due(self) -> int:
-        return self.outcomes.total() - self.outcomes["running"]
+        return self.outcomes.total() - self.going
 
     @property
     def ok(self) -> int:
@@ -102,6 +103,7 @@ def figures(loops: list[Tally], covers: dt.date, retired: int) -> dict[str, Any]
     both = Tally()
     for one in loops:
         both.outcomes.update(one.outcomes)
+        both.going += one.going
         both.finished += one.finished
         both.asked += one.asked
         both.seconds += one.seconds
@@ -279,6 +281,7 @@ def build(
         elif key == "missed":
             missed.append(run["at"])
         if run["missed"] or not run["finished"]:
+            one.going += key == "running"  # a finish can name any outcome, this word too
             continue
         one.finished += 1
         one.asked += run["asked"]

@@ -228,6 +228,8 @@ def test_a_finish_with_no_outcome_still_has_its_request_and_its_time(blank):
     db.run("UPDATE loop_runs SET outcome = ''")  # the Runs page calls it No finish
     tiles = {i["label"]: (i["value"], i.get("note")) for i in section(db, "Runs")["items"]}
     assert tiles["Succeeded"] == ("0%", "0 of 1 due")
+    db.run("UPDATE loop_runs SET outcome = 'running'")  # a finish may name any outcome
+    assert section(db, "Runs")["items"][0]["value"] == "1"  # it has finished, so it was due
     assert tiles["Needed you"] == ("1", "100% of finished runs")
     assert tiles["Agent time"] == ("1 min", "1 run timed")
 
