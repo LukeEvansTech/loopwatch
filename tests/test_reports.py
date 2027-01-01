@@ -104,7 +104,7 @@ def test_the_tiles_add_up_the_loops_that_still_run(seeded):
         ("Changed something", "35%", "26 of 75 finished"),
         ("Needed you", "7", "9% of finished runs"),
         ("Failed or missed", "7", "3 failed, 4 missed"),
-        ("Agent time", "14 h 13 min", "74 runs timed"),
+        ("Agent time", "14 h", "74 runs timed"),  # 14 h 13 min: a tile keeps to whole hours
     ]
     assert one["note"] == (
         "Runs due since Wed 3 Dec 2025, in loops that still run: this week and at most 12 whole"
