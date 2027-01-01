@@ -184,9 +184,8 @@ def needs(loops: list[Tally]) -> dict[str, Any]:
     )
 
 
-def _untimed(loops: list[Tally]) -> str:
+def _untimed(without: int) -> str:
     """The sentence of a note that says how many finished runs have no time to add."""
-    without = sum(x.finished - x.timed for x in loops)
     if not without:
         return " Every finished run has its time recorded."
     verb = "has no time recorded and is" if without == 1 else "have no time recorded and are"
@@ -199,7 +198,7 @@ def agent_time(loops: list[Tally]) -> dict[str, Any]:
     if rest := timed[TOP:]:
         between = took(sum(x.seconds for x in rest))
         note += f" {pages.count(len(rest), 'more loop')} took {between} between them."
-    note += _untimed(loops)
+    note += _untimed(sum(x.finished - x.timed for x in loops))
     return fk.bars(
         "Agent time per loop",
         [
@@ -224,25 +223,26 @@ def _against(totals: list[int]) -> str:
     return said + "."
 
 
-def agent_weeks(
-    weeks: list[dict[str, Any]], spent: dict[dt.date, list[int]], loops: list[Tally]
-) -> dict[str, Any]:
+def agent_weeks(weeks: list[dict[str, Any]], spent: dict[dt.date, list[int]]) -> dict[str, Any]:
     """Agent time in each of ``weeks``, the points of the chart beside it, so both show the same
-    weeks. ``fieldkit.reports.weekly`` counts things and ``trend`` has no unit, so the chart is
-    in hours and its words are written here."""
-    totals = [spent.get(dt.date.fromisoformat(week["at"]), [0, 0]) for week in weeks]
+    weeks. ``spent`` is a week's seconds, the runs they are of and the runs with no time.
+    ``fieldkit.reports.weekly`` counts things and ``trend`` has no unit, so the chart is in
+    hours and its words are written here."""
+    totals = [spent.get(dt.date.fromisoformat(week["at"]), [0, 0, 0]) for week in weeks]
     one = fk.panel(
         "",
-        [(week["at"], round(seconds / 3600, 1)) for week, (seconds, _) in zip(weeks, totals)],
-        sentence=_against([seconds for seconds, _ in totals]) if totals else "",
+        [(week["at"], round(seconds / 3600, 2)) for week, (seconds, *_) in zip(weeks, totals)],
+        sentence=_against([seconds for seconds, *_ in totals]) if totals else "",
         empty=NO_WEEK,
         join=True,
     )
-    for point, week, (seconds, runs) in zip(one["points"], weeks, totals):
+    for point, week, (seconds, runs, without) in zip(one["points"], weeks, totals):
         named = week["label"].split(" · ")[0]  # "Week of 14 Dec 2026"
         point["label"] = f"{named} · {took(seconds)} · {pages.count(runs, 'run', sep=True)}"
+        if without:  # no time is not no time taken
+            point["label"] += f" · {without:,} more with no time recorded"
     note = "The hours that finished runs took in each whole week, Monday to Sunday."
-    note += _untimed(loops)
+    note += _untimed(sum(without for *_, without in totals))
     return fk.trend("Agent time each week", [], note=note, empty=NO_WEEK) | {"panels": [one]}
 
 
@@ -263,7 +263,7 @@ def build(
         if status.state(view.facts(reader, row)[0], at) != "retired"
     }
     failed, missed = [], []
-    spent: dict[dt.date, list[int]] = {}  # a week's Monday: seconds, and the runs they are of
+    spent: dict[dt.date, list[int]] = {}  # a week's Monday: as agent_weeks reads it
     # Bounded by the window, through the index on ``at``: runs are kept for good. A record can
     # be dated a little ahead of the clock, and a run due later is not due yet.
     for run in con.execute(
@@ -283,13 +283,15 @@ def build(
         if key in ("missed", "running", "unfinished"):
             continue
         one.asked += run["asked"]
-        day = _day(run["at"], zone) if run["duration_s"] > 0 else None
-        if day:
+        day = _day(run["at"], zone)
+        week = spent.setdefault(_monday(day), [0, 0, 0]) if day else [0, 0, 0]
+        if run["duration_s"] > 0:
             one.seconds += run["duration_s"]
             one.timed += 1
-            week = spent.setdefault(_monday(day), [0, 0])
             week[0] += run["duration_s"]
             week[1] += 1
+        else:
+            week[2] += 1
     # The oldest run of a loop that still runs says when counting began. weekly leaves that
     # week out as a part week, so the stamp is never a point, and the first whole week is not
     # lost. One seek for each loop, through the index on loop and at.
@@ -315,7 +317,7 @@ def build(
         finds(loops),
         needs(loops),
         agent_time(loops),
-        agent_weeks(weekly["panels"][0]["points"], spent, loops),
+        agent_weeks(weekly["panels"][0]["points"], spent),
         weekly,
     ]
 

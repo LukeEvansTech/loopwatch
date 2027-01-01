@@ -152,7 +152,7 @@
     {
       "kind": "trend",
       "title": "Agent time each week",
-      "note": "The hours that finished runs took in each whole week, Monday to Sunday. 1 finished run has no time recorded and is left out.",
+      "note": "The hours that finished runs took in each whole week, Monday to Sunday. Every finished run has its time recorded.",
       "empty": "No whole week of runs yet.",
       "panels": [
         {
@@ -168,12 +168,12 @@
             },
             {
               "at": "2025-12-15",
-              "value": 3.8,
+              "value": 3.79,
               "label": "Week of 15 Dec 2025 · 3 h 47 min · 21 runs"
             },
             {
               "at": "2025-12-22",
-              "value": 3.7,
+              "value": 3.72,
               "label": "Week of 22 Dec 2025 · 3 h 43 min · 18 runs"
             }
           ],
@@ -208,11 +208,11 @@
               },
               {
                 "at": "2025-12-15",
-                "value": 3.8
+                "value": 3.79
               },
               {
                 "at": "2025-12-22",
-                "value": 3.7
+                "value": 3.72
               }
             ]
           }

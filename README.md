@@ -27,8 +27,8 @@ and `/metrics` behind one.
   before it: how many runs were due and how they ended, each loop's reliability, how often it
   changes something, how often it asks for a person, the time its runs took, and the failed and
   missed runs of each week. A loop has a reliability once 10 of its runs were due, and a share
-  of runs that changed something once 10 have finished. Each list shows 10 loops and says how
-  many it leaves out. Retired loops are in no figure.
+  of runs that changed something once 10 have finished. Each list shows 10 loops at most.
+  Retired loops are in no figure.
 - **Reads**: this app's own reads of the log store.
 
 A summary can have up to three parts with an empty line between them: a headline, its

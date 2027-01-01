@@ -160,15 +160,26 @@ def test_agent_time_each_week_is_in_hours_over_the_whole_weeks(seeded):
     # the week the records begin and the week in progress are part weeks
     assert [(p["at"], p["value"]) for p in panel["points"]] == [
         ("2025-12-08", 3.7),
-        ("2025-12-15", 3.8),
-        ("2025-12-22", 3.7),
+        ("2025-12-15", 3.79),
+        ("2025-12-22", 3.72),
     ]
     assert panel["points"][-1]["label"] == "Week of 22 Dec 2025 · 3 h 43 min · 18 runs"
     assert panel["sentence"] == (
         "3 h 43 min in the last whole week, against 3 h 47 min in the week before."
     )
+    # the one run with no time is in the week in progress, which the chart does not show
     note = section(seeded[1], "Agent time each week")["note"]
-    assert note.endswith(" 1 finished run has no time recorded and is left out.")
+    assert note.endswith(" Every finished run has its time recorded.")
+
+
+def test_a_week_says_which_of_its_runs_have_no_time(seeded):
+    _, db = seeded
+    add(db, "backup-check", "2025-12-23", "z")
+    one = section(db, "Agent time each week")
+    assert one["panels"][0]["points"][-1]["label"] == (
+        "Week of 22 Dec 2025 · 3 h 43 min · 18 runs · 1 more with no time recorded"
+    )
+    assert one["note"].endswith(" 1 finished run has no time recorded and is left out.")
 
 
 def test_failed_and_missed_runs_are_counted_in_whole_weeks(seeded):
