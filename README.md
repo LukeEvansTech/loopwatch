@@ -23,6 +23,10 @@ and `/metrics` behind one.
 - **A loop's prices**, for a loop that follows some: the cheapest and middle price each day, every
   item listed now with its link, price and price history, and the items that have gone.
 - **Runs**: every run of every loop, filtered by loop and outcome.
+- **Reports**: figures over the last 12 weeks for the loops that still run: how many runs were due
+  and how they ended, each loop's reliability, how often it changes something, how often it asks
+  for a person, the time its runs took, and the failed and missed runs of each week. A share is
+  shown for a loop once it has 10 runs. Retired loops are left out.
 - **Reads**: this app's own reads of the log store.
 
 A summary can have up to three parts with an empty line between them: a headline, its
@@ -209,7 +213,7 @@ A later quiet check leaves that update in place. A Report by itself does not cou
 
 Read-only JSON under `/api/v1`: `today`, `needs`, `loops`, `loops/{slug}`, `loops/{slug}/prices`, `runs` (with the page's
 `loop` and `outcome` filters), `runs/{id}`, `loops/{slug}/runs/{run}` (a run by the ID its loop
-knows), `reads` and `status`. Every label, tone and time wording is sent ready to show; a report
+knows), `reports` (the sections of the Reports page), `reads` and `status`. Every label, tone and time wording is sent ready to show; a report
 is sent as `report_blocks`. When what a loop wrote contains a link, loop and run details
 include it marked beside the original: `needs_html` for `needs_human`, `summary_html`, `findings_html`,
 and `html` beside the `value` in a row of `lines`. FieldKit escapes the text and links only visible

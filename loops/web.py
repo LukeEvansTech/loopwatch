@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from fieldkit import api, design, guard, mail, markdown, metrics, pages, runs, scheduler
 from fieldkit.db import DB
 
-from . import alerts, catalogue, prices, status, sweep, view
+from . import alerts, catalogue, prices, reports, status, sweep, view
 from .config import Settings
 from .db import open_db
 
@@ -30,6 +30,7 @@ TABS = [
     ("needs", view.NEEDS_TITLE, "/"),
     ("loops", "Loops", "/loops"),
     ("runs", "Runs", "/runs"),
+    ("reports", "Reports", "/reports"),
     ("reads", "Reads", "/reads"),
 ]
 # What one of the app's own reads counts.
@@ -291,12 +292,13 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
             report=markdown.render(row["report"]) if row["report"] else "",
         )
 
-    def reads_context(_request: Request) -> dict:
+    def frame(nav: str, **more) -> dict:
+        """What a page that fieldkit draws needs around it."""
         ctx = base()
         found = view.needs(db, view.now(), tz, s.repo)
-        counts = {"needs": found["count"] or None}
-        return {**ctx, "nav": "reads", "counts": counts, "run_codes": READ_CODES}
+        return {**ctx, "nav": nav, "counts": {"needs": found["count"] or None}, **more}
 
+    reports.mount(app, tpl, db, tz, context=lambda _request: frame("reports"))
     pages.runs_page(
         app,
         tpl,
@@ -310,7 +312,7 @@ def create_app(  # pylint: disable=too-many-locals,too-many-statements
         noun="read",
         doing="Reading",
         note="Each read fetches the loops' new records from the log store. These are not runs of a loop.",
-        context=reads_context,
+        context=lambda _request: frame("reads", run_codes=READ_CODES),
         status=lambda _request: base()["status_extra"],
     )
     pages.run_now(
