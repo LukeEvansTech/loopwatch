@@ -264,7 +264,7 @@ def test_a_failed_read_shows_on_every_page_and_keeps_what_was_read(made, monkeyp
 
     monkeypatch.setattr(sweep.logs, "records", down)
     assert sweep.run(db, s) > 0
-    for path in ("/", "/loops", "/runs", "/reads"):
+    for path in ("/", "/loops", "/runs", "/reports", "/reads"):
         assert "Loop records not read: OSError: connection refused" in text(client.get(path)), path
     assert "sdd is at 91%: warned once." in client.get("/loops").text
     # and in the metrics the cluster alerts on

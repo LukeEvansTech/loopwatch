@@ -1,0 +1,341 @@
+{
+  "generated": "2026-01-02T12:00:00Z",
+  "sections": [
+    {
+      "kind": "stats",
+      "title": "Runs",
+      "note": "Runs due since Wed 3 Dec 2025, in loops that still run: this week and at most 12 whole weeks before it. 1 retired loop is left out of every figure here.",
+      "empty": "No loop that still runs had a run due this week or in the 12 before it.",
+      "items": [
+        {
+          "label": "Runs due",
+          "value": "80",
+          "note": "4 loops"
+        },
+        {
+          "label": "Succeeded",
+          "value": "88%",
+          "note": "70 of 80 due"
+        },
+        {
+          "label": "Changed something",
+          "value": "35%",
+          "note": "26 of 75 finished"
+        },
+        {
+          "label": "Needed you",
+          "value": "7",
+          "note": "9% of finished runs"
+        },
+        {
+          "label": "Failed or missed",
+          "value": "7",
+          "note": "3 failed, 4 missed"
+        },
+        {
+          "label": "Agent time",
+          "value": "14 h 13 min",
+          "note": "74 runs timed"
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Reliability per loop",
+      "note": "Of the runs that were due, the share that finished as Changed or Nothing to do, lowest first. A partial, failed or missed run counts against a loop, and so does one with no finish. 1 loop with fewer than 10 runs due is left out.",
+      "empty": "No loop has had 10 runs due yet.",
+      "rows": [
+        {
+          "label": "Disk health",
+          "value": 83.3,
+          "text": "83% · 25 of 30",
+          "share": 0.833
+        },
+        {
+          "label": "Mail filing",
+          "value": 88.5,
+          "text": "88% · 23 of 26",
+          "share": 0.885
+        },
+        {
+          "label": "Certificate watch",
+          "value": 94.7,
+          "text": "95% · 18 of 19",
+          "share": 0.947
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Which loops find something",
+      "note": "Of the runs that finished, the share that changed something, lowest first. A loop near 0% may run more often than it needs to. 1 loop with fewer than 10 finished runs is left out.",
+      "empty": "No loop has 10 finished runs yet.",
+      "rows": [
+        {
+          "label": "Certificate watch",
+          "value": 0.0,
+          "text": "0% · 0 of 18",
+          "share": 0.0
+        },
+        {
+          "label": "Disk health",
+          "value": 11.1,
+          "text": "11% · 3 of 27",
+          "share": 0.111
+        },
+        {
+          "label": "Mail filing",
+          "value": 84.6,
+          "text": "85% · 22 of 26",
+          "share": 0.846
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Which loops need you most",
+      "note": "Finished runs that asked for you, most first. 1 loop asked for nothing.",
+      "empty": "No run asked for you.",
+      "rows": [
+        {
+          "label": "Mail filing",
+          "value": 4,
+          "text": "4 of 26",
+          "share": 1.0
+        },
+        {
+          "label": "Disk health",
+          "value": 2,
+          "text": "2 of 27",
+          "share": 0.5
+        },
+        {
+          "label": "Backup check",
+          "value": 1,
+          "text": "1 of 4",
+          "share": 0.25
+        }
+      ]
+    },
+    {
+      "kind": "bars",
+      "title": "Agent time per loop",
+      "note": "How long each loop's finished runs took, added up, most first. 1 finished run has no time recorded and is left out.",
+      "empty": "No finished run has its time recorded.",
+      "rows": [
+        {
+          "label": "Mail filing",
+          "value": 45000,
+          "text": "12 h 30 min · 25 runs",
+          "share": 1.0
+        },
+        {
+          "label": "Disk health",
+          "value": 3240,
+          "text": "54 min · 27 runs",
+          "share": 0.072
+        },
+        {
+          "label": "Backup check",
+          "value": 2400,
+          "text": "40 min · 4 runs",
+          "share": 0.0533
+        },
+        {
+          "label": "Certificate watch",
+          "value": 540,
+          "text": "9 min · 18 runs",
+          "share": 0.012
+        }
+      ]
+    },
+    {
+      "kind": "trend",
+      "title": "Agent time each week",
+      "note": "The hours that finished runs took in each whole week, Monday to Sunday. Every finished run has its time recorded.",
+      "empty": "No whole week of runs yet.",
+      "panels": [
+        {
+          "title": "",
+          "sentence": "3 h 43 min in the last whole week, against 3 h 47 min in the week before.",
+          "tone": "plain",
+          "emptyText": "No whole week of runs yet.",
+          "points": [
+            {
+              "at": "2025-12-08",
+              "value": 3.7,
+              "label": "Week of 8 Dec 2025 · 3 h 42 min · 13 runs"
+            },
+            {
+              "at": "2025-12-15",
+              "value": 3.7917,
+              "label": "Week of 15 Dec 2025 · 3 h 47 min · 21 runs"
+            },
+            {
+              "at": "2025-12-22",
+              "value": 3.7167,
+              "label": "Week of 22 Dec 2025 · 3 h 43 min · 18 runs"
+            }
+          ],
+          "ticks": [
+            {
+              "value": 3.7,
+              "label": "3.7"
+            },
+            {
+              "value": 3.725,
+              "label": "3.73"
+            },
+            {
+              "value": 3.75,
+              "label": "3.75"
+            },
+            {
+              "value": 3.775,
+              "label": "3.77"
+            },
+            {
+              "value": 3.8,
+              "label": "3.8"
+            }
+          ],
+          "refs": [],
+          "line": {
+            "points": [
+              {
+                "at": "2025-12-08",
+                "value": 3.7
+              },
+              {
+                "at": "2025-12-15",
+                "value": 3.7917
+              },
+              {
+                "at": "2025-12-22",
+                "value": 3.7167
+              }
+            ]
+          }
+        }
+      ],
+      "figuresLabel": "Show the figures"
+    },
+    {
+      "kind": "trend",
+      "title": "Failed and missed runs each week",
+      "note": "Runs that finished as Failed, and times a run was due and none started, in each whole week, Monday to Sunday.",
+      "empty": "No whole week of runs yet.",
+      "panels": [
+        {
+          "title": "Failed",
+          "sentence": "No runs in the last whole week, against 2 in the week before.",
+          "tone": "plain",
+          "emptyText": "No whole week of runs yet.",
+          "points": [
+            {
+              "at": "2025-12-08",
+              "value": 0.0,
+              "label": "Week of 8 Dec 2025 · 0 runs"
+            },
+            {
+              "at": "2025-12-15",
+              "value": 2.0,
+              "label": "Week of 15 Dec 2025 · 2 runs"
+            },
+            {
+              "at": "2025-12-22",
+              "value": 0.0,
+              "label": "Week of 22 Dec 2025 · 0 runs"
+            }
+          ],
+          "ticks": [
+            {
+              "value": 0.0,
+              "label": "0"
+            },
+            {
+              "value": 1.0,
+              "label": "1"
+            },
+            {
+              "value": 2.0,
+              "label": "2"
+            }
+          ],
+          "refs": [],
+          "line": {
+            "points": [
+              {
+                "at": "2025-12-08",
+                "value": 0.0
+              },
+              {
+                "at": "2025-12-15",
+                "value": 2.0
+              },
+              {
+                "at": "2025-12-22",
+                "value": 0.0
+              }
+            ]
+          }
+        },
+        {
+          "title": "Missed",
+          "sentence": "2 runs in the last whole week, against 0 in the week before.",
+          "tone": "plain",
+          "emptyText": "No whole week of runs yet.",
+          "points": [
+            {
+              "at": "2025-12-08",
+              "value": 1.0,
+              "label": "Week of 8 Dec 2025 · 1 run"
+            },
+            {
+              "at": "2025-12-15",
+              "value": 0.0,
+              "label": "Week of 15 Dec 2025 · 0 runs"
+            },
+            {
+              "at": "2025-12-22",
+              "value": 2.0,
+              "label": "Week of 22 Dec 2025 · 2 runs"
+            }
+          ],
+          "ticks": [
+            {
+              "value": 0.0,
+              "label": "0"
+            },
+            {
+              "value": 1.0,
+              "label": "1"
+            },
+            {
+              "value": 2.0,
+              "label": "2"
+            }
+          ],
+          "refs": [],
+          "line": {
+            "points": [
+              {
+                "at": "2025-12-08",
+                "value": 1.0
+              },
+              {
+                "at": "2025-12-15",
+                "value": 0.0
+              },
+              {
+                "at": "2025-12-22",
+                "value": 2.0
+              }
+            ]
+          }
+        }
+      ],
+      "figuresLabel": "Show the figures"
+    }
+  ]
+}

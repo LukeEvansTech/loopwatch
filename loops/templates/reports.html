@@ -1,0 +1,12 @@
+{# The shared Reports page under this app's own button and read status, as base.html gives
+  every other page: the shared page cannot extend it. #}
+{% extends "fieldkit_reports.html" %}{% import "fieldkit_page.html" as fkp %}
+{% block action %}
+<form method="post" action="/reads/now">
+  {{ fkp.button("Read now") }}
+</form>
+{% endblock %}
+{% block status %}
+{{ fkp.run_status(last, running, "Records read", "Reading now", "Nothing read yet",
+  status_extra) }}
+{% endblock %}
