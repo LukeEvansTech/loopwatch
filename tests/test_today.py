@@ -298,10 +298,20 @@ LATE = "2026-01-20T12:00:00Z"
         data.start("gone-failed", "2", LATE, DAY, DAY),
         {"_time": LATE, "loop": "gone-failed", "event": "missed", "due": LATE},
         {"_time": LATE, "loop": "gone-failed", "event": "report", "run": "2", "report": "Checks"},
+        {"_time": LATE, "loop": "gone-failed", "event": "missed", "due": "2026-01-03T12:00:00Z"},
+        {"_time": LATE, "loop": "gone-failed", "event": "report", "run": "1", "report": "Checks"},
         data.prices("gone-failed", LATE, [(*data.CAR_A, 1)]),
         None,  # one refused for its signature
     ],
-    ids=["start", "missed", "report", "prices", "refused"],
+    ids=[
+        "start",
+        "missed",
+        "report",
+        "missed due earlier",
+        "report on an old run",
+        "prices",
+        "refused",
+    ],
 )
 def test_any_later_record_keeps_a_deleted_loop_in_sight(settings, late):
     db = open_db(settings().common.db_path)

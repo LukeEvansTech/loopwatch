@@ -270,9 +270,10 @@ def _silence(db: DB, slug: str) -> dict[str, Any]:
     row = db.one(
         "SELECT MAX(t) t FROM (SELECT MAX(at) t FROM loop_runs WHERE loop = ?"
         " UNION ALL SELECT MAX(finished) FROM loop_runs WHERE loop = ?"
+        " UNION ALL SELECT last_record FROM loops WHERE slug = ?"
         " UNION ALL SELECT MAX(at) FROM price_reads WHERE loop = ?"
         " UNION ALL SELECT MAX(at) FROM record_checks WHERE loop = ?)",
-        *[slug] * 4,
+        *[slug] * 5,
     )
     last = row["t"] or ""
     # Never read, or not since the loop's last record: its absence says nothing.

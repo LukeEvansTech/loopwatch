@@ -164,6 +164,7 @@ def _store(c: sqlite3.Connection, rec: dict, signed_at: str) -> bool:
         " WHERE loops.first_seen = '' OR excluded.first_seen < loops.first_seen",
         (loop, catalogue.spoken(loop), at),
     )
+    c.execute("UPDATE loops SET last_record = ? WHERE slug = ? AND last_record < ?", (at, loop, at))
     if event == "retire":
         c.execute(
             "UPDATE loops SET retired_at = ? WHERE slug = ? AND retired_at < ?",
@@ -265,6 +266,8 @@ def read_logs(db: DB, s: Settings) -> tuple[int, bool]:
     if previous is not None:
         removed = bool(set(previous) - set(scopes))
     again = set(keys) - set(old_keys) or removed or (old_refuse and not refuse)
+    # Once after the upgrade that added loops.last_record, to fill it from what the store holds.
+    again = again or not db.get("last_record_filled", False)
     since = began - (0 if again else float(db.get("logs_read_at", 0)))
     window = int(min(RETENTION_S, since + OVERLAP_S))
     records = logs.records(s.logs_url, s.logs_app, window)
@@ -273,6 +276,7 @@ def read_logs(db: DB, s: Settings) -> tuple[int, bool]:
     if previous != scopes:
         db.put("record_key_scopes", scopes)
     db.put("logs_read_at", began)
+    db.put("last_record_filled", True)
     if [keys, refuse] != [old_keys, old_refuse]:
         db.put("records_checked_with", [keys, refuse])
     return stored, bool(skipped) or len(taken) < len(records)

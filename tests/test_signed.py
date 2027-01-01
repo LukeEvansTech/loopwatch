@@ -95,7 +95,9 @@ def fixture_read(settings, monkeypatch):
 
 def rows(db):
     return [tuple(r) for r in db.all("SELECT * FROM loop_runs ORDER BY loop, run")] + [
-        tuple(r) for r in db.all("SELECT * FROM loops ORDER BY slug")
+        # Not last_record: a record that changes nothing else still says the loop was heard of.
+        tuple(r)[:-1]
+        for r in db.all("SELECT * FROM loops ORDER BY slug")
     ]
 
 

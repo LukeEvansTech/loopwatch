@@ -121,6 +121,9 @@ CREATE TABLE IF NOT EXISTS price_points (
 def migrate(c: sqlite3.Connection) -> None:
     """Columns added after the first release go here, one ``add_column`` each."""
     add_column(c, "loops", "name", "TEXT NOT NULL DEFAULT ''")
+    # When its newest record of any kind was written. A run's own times do not say: a report on
+    # an old run leaves them alone, and a missed run is dated by when it was due.
+    add_column(c, "loops", "last_record", "TEXT NOT NULL DEFAULT ''")
     # When each record of a run was signed, if its signature was checked. Empty: it was not.
     for event in ("start", "finish", "report"):
         add_column(c, "loop_runs", f"{event}_signed", "TEXT NOT NULL DEFAULT ''")
