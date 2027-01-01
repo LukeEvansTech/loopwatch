@@ -91,3 +91,14 @@ def test_a_loops_facts_are_read_from_its_newest_rows(made):
     assert len(plans) == 5
     for plan in plans:
         assert "USING" in plan and "INDEX" in plan and "TEMP B-TREE" not in plan, plan
+
+
+def test_a_delisted_loop_ends_once_silent_past_the_recorders_28_days():
+    days = 28 * 24 * HOUR
+    base = {"first_seen": ago(2 * days), "outcome": "failed", "delisted": True, "read_at": ago(0)}
+    assert status.state(Facts(**base, last_record=ago(days)), NOW) == "stale"
+    assert status.state(Facts(**base, last_record=ago(days + 1)), NOW) == "retired"
+    silent = {**base, "last_record": ago(2 * days)}
+    # Still in the catalogue, or silent only as far as a log store not read since can tell.
+    for change in ({"delisted": False}, {"read_at": ago(days)}, {"read_at": ""}):
+        assert status.state(Facts(**{**silent, **change}), NOW) == "stale"

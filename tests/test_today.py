@@ -2,6 +2,7 @@
 
 import datetime as dt
 
+import pytest
 from fieldkit import runs
 from loops import status, sweep, view
 from loops.db import open_db
@@ -225,3 +226,96 @@ def test_an_active_read_accounts_for_its_slot_but_not_the_previous_one(made, mon
         assert answer["coverage"]["tone"] == "plain" and answer["refresh_after_seconds"] == 5
         db.run("UPDATE runs SET finished='2026-01-02 11:54:59' WHERE id=1")
         assert "overdue" in client.get("/api/v1/needs").json()["coverage"]["title"]
+
+
+OLD = "2026-01-02T12:00:00Z"
+DAY = 86400
+
+
+def silent(db, listed_at, read_at):
+    """Loops last heard of at OLD: one failed, one with a request, and the catalogue's own one."""
+    ask = {"needs_human": "Renew"}
+    sweep.store(
+        db,
+        [
+            data.finish("gone-failed", "1", OLD, "failed", "Refused", DAY, 10),
+            data.finish("gone-asks", "1", OLD, "changed", "News", DAY, 10, **ask),
+            data.finish("kept", "1", OLD, "failed", "Refused", DAY, 10, **ask),
+        ],
+    )
+    sweep.store_catalogue(db, {"kept": {"schedule": "", "purpose": ""}})
+    epoch = status.moment(OLD).timestamp()
+    db.put("catalogue_read_at", epoch + listed_at)
+    db.put("logs_read_at", epoch + read_at)
+
+
+def shown(db, seconds):
+    at = status.moment(OLD) + dt.timedelta(seconds=seconds)
+    today = {i["slug"] for i in view.today(db, at, "UTC")["attention"]}
+    needs = {i["slug"] for i in view.needs(db, at, "UTC", "example/loops")["items"]}
+    return today, needs
+
+
+def test_a_loop_deleted_without_a_retire_record_leaves_today_after_28_days(settings):
+    db = open_db(settings().common.db_path)
+    everything = ({"gone-failed", "gone-asks", "kept"}, {"gone-asks", "kept"})
+    silent(db, 28 * DAY, 28 * DAY)
+    assert shown(db, 28 * DAY) == everything
+    db.put("logs_read_at", status.moment(OLD).timestamp() + 28 * DAY + 1)
+    assert shown(db, 28 * DAY + 1) == ({"kept"}, {"kept"})
+    at = status.moment(OLD) + dt.timedelta(days=365)
+    answer = view.loops(db, at, "UTC", "example/loops")
+    assert [i["slug"] for i in answer["items"]] == ["kept"]
+    assert [i["slug"] for i in answer["retired"]] == ["gone-asks", "gone-failed"]
+    assert db.one("SELECT COUNT(*) n FROM loop_runs")["n"] == 3
+    # In the catalogue again, it is judged like any other.
+    sweep.store_catalogue(db, {s: {"schedule": "", "purpose": ""} for s in everything[0]})
+    assert shown(db, 365 * DAY) == everything
+
+
+@pytest.mark.parametrize(
+    "listed_at, read_at", [(-1, 365 * DAY), (365 * DAY, 28 * DAY)], ids=["catalogue", "log store"]
+)
+def test_a_source_not_read_since_does_not_end_a_loop(settings, listed_at, read_at):
+    db = open_db(settings().common.db_path)
+    silent(db, listed_at, read_at)
+    assert shown(db, 365 * DAY)[0] == {"gone-failed", "gone-asks", "kept"}
+
+
+def test_without_a_catalogue_no_loop_counts_as_deleted(settings):
+    db = open_db(settings().common.db_path)
+    sweep.store(db, [data.finish("alone", "1", OLD, "failed", "Refused", DAY, 10)])
+    db.put("logs_read_at", status.moment(OLD).timestamp() + 365 * DAY)
+    assert shown(db, 365 * DAY)[0] == {"alone"}
+
+
+LATE = "2026-01-20T12:00:00Z"
+
+
+@pytest.mark.parametrize(
+    "late",
+    [
+        data.start("gone-failed", "2", LATE, DAY, DAY),
+        {"_time": LATE, "loop": "gone-failed", "event": "missed", "due": LATE},
+        {"_time": LATE, "loop": "gone-failed", "event": "report", "run": "2", "report": "Checks"},
+        data.prices("gone-failed", LATE, [(*data.CAR_A, 1)]),
+        None,  # one refused for its signature
+    ],
+    ids=["start", "missed", "report", "prices", "refused"],
+)
+def test_any_later_record_keeps_a_deleted_loop_in_sight(settings, late):
+    db = open_db(settings().common.db_path)
+    silent(db, 40 * DAY, 40 * DAY)
+    assert "gone-failed" not in shown(db, 40 * DAY)[0]
+    if late:
+        assert sweep.store(db, [late]) == (1, 0)
+    else:
+        db.run(
+            "INSERT INTO record_checks (loop, event, result, at, reason, n)"
+            " VALUES ('gone-failed', 'finish', 'refused', ?, 'no signature', 1)",
+            LATE,
+        )
+    assert "gone-failed" in shown(db, 40 * DAY)[0]
+    db.put("logs_read_at", status.moment(LATE).timestamp() + 28 * DAY + 1)
+    db.put("catalogue_read_at", status.moment(LATE).timestamp() + 28 * DAY)
+    assert "gone-failed" not in shown(db, 60 * DAY)[0]
