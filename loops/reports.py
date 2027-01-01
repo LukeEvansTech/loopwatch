@@ -80,6 +80,11 @@ def share(part: int, whole: int) -> str:
     return "over 99%" if percent == 100 and part < whole else f"{percent}%"
 
 
+def _tile(seconds: int) -> str:
+    """A total for a tile, which has room for few words: whole hours once there are ten."""
+    return f"{round(seconds / 3600):,} h" if seconds >= 36000 else took(seconds)
+
+
 def _day(stamp: Any, zone: ZoneInfo) -> dt.date | None:
     at = pages.moment(stamp)
     return at.astimezone(zone).date() if at else None
@@ -117,7 +122,7 @@ def figures(loops: list[Tally], covers: dt.date, retired: int) -> dict[str, Any]
         + (f"{both.changed:,} of {both.finished:,} finished",),
         ("Needed you", both.asked, asked),
         ("Failed or missed", failed + missed, f"{failed:,} failed, {missed:,} missed"),
-        ("Agent time", took(both.seconds), f"{pages.count(both.timed, 'run', sep=True)} timed"),
+        ("Agent time", _tile(both.seconds), f"{pages.count(both.timed, 'run', sep=True)} timed"),
     ]
     note = f"Runs due since {pages.day(covers)}, in loops that still run: this week and at most"
     note += f" {WEEKS} whole weeks before it."
