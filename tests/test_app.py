@@ -59,15 +59,10 @@ def test_a_loops_page_has_its_facts_its_prompt_link_and_its_runs_with_missed_one
     words = text(page)
     assert "daily at 07:00 UTC" in words and "Stale" in words
     assert (
-        'href="https://github.com/example/loops/blob/HEAD/loops/cert-watch/prompt.md"'
-        in page.text
+        'href="https://github.com/example/loops/blob/HEAD/loops/cert-watch/prompt.md"' in page.text
     )
     assert "Missed" in words and "No run started at the time one was due." in words
-    assert (
-        words.index("Read 5 of 6 hosts.")
-        < words.index("Missed")
-        < words.index("No certificate")
-    )
+    assert words.index("Read 5 of 6 hosts.") < words.index("Missed") < words.index("No certificate")
     # A loop the catalogue does not list has no prompt to link to.
     assert "prompt.md" not in client.get("/loops/feed-digest").text
 
@@ -87,12 +82,9 @@ def test_a_runs_page_shows_its_facts_state_rows_and_report(made):
     ):
         assert piece in words
     assert (
-        "<dt>disks.sdd</dt><dd>91</dd>" in page.text
-        and "<dt>warned</dt><dd>sdd</dd>" in page.text
+        "<dt>disks.sdd</dt><dd>91</dd>" in page.text and "<dt>warned</dt><dd>sdd</dd>" in page.text
     )
-    assert (
-        "<h3>Disk health</h3>" in page.text and "<strong>4 disks</strong>" in page.text
-    )
+    assert "<h3>Disk health</h3>" in page.text and "<strong>4 disks</strong>" in page.text
     # The report's HTML is text; its Markdown link keeps its words as text, and only the
     # address itself is a link, to exactly what it shows.
     assert "&lt;b&gt;before&lt;/b&gt;" in page.text
@@ -118,10 +110,7 @@ def test_runs_filter_by_loop_and_outcome(made):
     client, _, _ = made
     everything = client.get("/runs")
     assert everything.text.count("<tr>") == 10  # the head and nine rows
-    assert (
-        '<form class="panel filters" method="get" action="/runs" data-live='
-        in everything.text
-    )
+    assert '<form class="panel filters" method="get" action="/runs" data-live=' in everything.text
     page = client.get("/runs?loop=mail-poll&outcome=failed")
     assert page.text.count("<tr>") == 2 and "Mailbox refused the sign-in." in page.text
     assert client.get("/runs?outcome=missed").text.count("<tr>") == 2
@@ -141,10 +130,7 @@ def test_runs_are_paged_newest_first(made):
     ]  # fmt: skip
     sweep.store(db, many)
     first = client.get("/runs?loop=mail-poll")
-    assert (
-        first.text.count("<tr>") == 51
-        and 'href="/runs?loop=mail-poll&amp;page=2"' in first.text
-    )
+    assert first.text.count("<tr>") == 51 and 'href="/runs?loop=mail-poll&amp;page=2"' in first.text
     second = client.get("/runs?loop=mail-poll&page=2")
     assert second.text.count("<tr>") == 13 and "Poll 0." in second.text
     assert client.get("/runs?page=0").status_code == 400
@@ -159,11 +145,7 @@ def test_what_a_loop_wrote_is_shown_as_text_everywhere(made):
         needs_human=EVIL, note=EVIL, blocked=EVIL, covered=EVIL, model=EVIL,
         state='{"' + EVIL.replace('"', "'") + '": "' + EVIL.replace('"', "'") + '"}',
     )  # fmt: skip
-    report = {
-        **rec,
-        "event": "report",
-        "report": EVIL + "\n\n| a |\n|---|\n| " + EVIL + " |",
-    }
+    report = {**rec, "event": "report", "report": EVIL + "\n\n| a |\n|---|\n| " + EVIL + " |"}
     sweep.store(db, [rec, report])
     sweep.store_catalogue(db, {"disk-health": {"schedule": "", "purpose": EVIL}})
     run_id = db.one("SELECT id FROM loop_runs WHERE run = '9-8'")["id"]
@@ -207,16 +189,11 @@ def test_a_mailed_address_opens_its_run_and_waits_for_one_not_read_yet(made):
     waiting = client.get("/loops/disk-health/runs/1797231987-30358", headers=HTML)
     assert waiting.status_code == 200 and "This run is not here yet" in waiting.text
     assert 'href="/loops/disk-health"' in waiting.text
-    first = client.get(
-        "/loops/brand-new/runs/1797231987-30358", headers=HTML
-    )  # its first run
+    first = client.get("/loops/brand-new/runs/1797231987-30358", headers=HTML)  # its first run
     assert first.status_code == 200 and 'href="/loops/brand-new"' not in first.text
     assert client.get("/api/v1/loops/disk-health/runs/1-1").status_code == 404
     # another loop's run is not this loop's
-    assert (
-        "not here yet"
-        in client.get(f"/loops/mail-poll/runs/{row['run']}", headers=HTML).text
-    )
+    assert "not here yet" in client.get(f"/loops/mail-poll/runs/{row['run']}", headers=HTML).text
     for bad in ("/loops/disk-health/runs/%3Cb%3E", "/loops/No_Such/runs/1-1"):
         assert client.get(bad, headers=HTML).status_code == 404, bad
 
@@ -247,29 +224,16 @@ def test_a_mails_button_opens_the_app_only_on_an_iphone_whose_app_can(made):
 def test_run_and_loop_pages_reject_writes(made):
     client, _, _ = made
     origin = {"Origin": f"https://{HOST}"}
-    for path in (
-        "/",
-        "/loops",
-        "/loops/disk-health",
-        "/runs",
-        "/runs/2",
-        "/reads",
-        "/api/v1/runs",
-    ):
+    for path in ("/", "/loops", "/loops/disk-health", "/runs", "/runs/2", "/reads", "/api/v1/runs"):
         for method in ("post", "put", "patch", "delete"):
-            assert getattr(client, method)(path, headers=origin).status_code == 405, (
-                method,
-                path,
-            )
+            assert getattr(client, method)(path, headers=origin).status_code == 405, (method, path)
     assert client.put("/api/v1/runs/2", headers=origin, json={}).status_code == 405
 
 
 def test_read_now_starts_one_read_and_says_so(made, monkeypatch):
     client, db, _ = made
     started = []
-    monkeypatch.setattr(
-        sweep, "start", lambda _db, _s, trigger: started.append(trigger) or True
-    )
+    monkeypatch.setattr(sweep, "start", lambda _db, _s, trigger: started.append(trigger) or True)
     origin = {"Origin": f"https://{HOST}"}
     went = client.post("/reads/now", headers=origin, follow_redirects=False)
     assert went.status_code == 303 and went.headers["location"] == "/reads?run=started"
@@ -279,12 +243,7 @@ def test_read_now_starts_one_read_and_says_so(made, monkeypatch):
     busy = client.post("/reads/now", headers=origin, follow_redirects=False)
     assert busy.headers["location"] == "/reads?run=busy"
     # Another site cannot press it.
-    assert (
-        client.post(
-            "/reads/now", headers={"Origin": "https://evil.example"}
-        ).status_code
-        == 403
-    )
+    assert client.post("/reads/now", headers={"Origin": "https://evil.example"}).status_code == 403
     assert db.one("SELECT COUNT(*) n FROM runs")["n"] == 1
 
 
@@ -294,9 +253,7 @@ def test_reads_page_lists_the_apps_own_reads_in_its_own_words(made):
     words = text(page)
     assert "Reads" in words and "Read now" in words and "19 records read." in words
     assert "These are not runs of a loop." in words and "Run now" not in words
-    assert (
-        'Needs you <b class="num">1</b>' in page.text
-    )  # the tab's count is on this page too
+    assert 'Needs you <b class="num">1</b>' in page.text  # the tab's count is on this page too
 
 
 def test_a_failed_read_shows_on_every_page_and_keeps_what_was_read(made, monkeypatch):
@@ -308,15 +265,11 @@ def test_a_failed_read_shows_on_every_page_and_keeps_what_was_read(made, monkeyp
     monkeypatch.setattr(sweep.logs, "records", down)
     assert sweep.run(db, s) > 0
     for path in ("/", "/loops", "/runs", "/reads"):
-        assert "Loop records not read: OSError: connection refused" in text(
-            client.get(path)
-        ), path
+        assert "Loop records not read: OSError: connection refused" in text(client.get(path)), path
     assert "sdd is at 91%: warned once." in client.get("/loops").text
     # and in the metrics the cluster alerts on
     body = client.get("/metrics").text
-    assert re.search(
-        r'^fieldkit_run_last_status\{[^}]*status="failed"[^}]*\} 1(\.0)?$', body, re.M
-    )
+    assert re.search(r'^fieldkit_run_last_status\{[^}]*status="failed"[^}]*\} 1(\.0)?$', body, re.M)
     failed = r'^fieldkit_run_last_failure_timestamp_seconds\{[^}]*status="failed"[^}]*\} (\S+)$'
     assert float(re.search(failed, body, re.M).group(1)) > 0
 
@@ -324,9 +277,7 @@ def test_a_failed_read_shows_on_every_page_and_keeps_what_was_read(made, monkeyp
 def test_only_known_hosts_are_served_and_health_and_metrics_stay_open(made):
     client, _, _ = made
     assert client.get("/", headers={"Host": "evil.example"}).status_code == 400
-    assert (
-        client.get("/api/v1/loops", headers={"Host": "evil.example"}).status_code == 400
-    )
+    assert client.get("/api/v1/loops", headers={"Host": "evil.example"}).status_code == 400
     for path in ("/health", "/metrics"):
         assert client.get(path, headers={"Host": "10.0.0.7:8080"}).status_code == 200
 
@@ -334,14 +285,7 @@ def test_only_known_hosts_are_served_and_health_and_metrics_stay_open(made):
 def test_metrics_carry_the_last_good_read_and_the_loop_counts(made):
     client, db, _ = made
     body = client.get("/metrics").text
-    assert (
-        float(
-            re.search(r"^loops_last_success_timestamp_seconds (\S+)", body, re.M).group(
-                1
-            )
-        )
-        > 0
-    )
+    assert float(re.search(r"^loops_last_success_timestamp_seconds (\S+)", body, re.M).group(1)) > 0
     assert re.search(r"^loops_loops 5(\.0)?$", body, re.M)
     assert re.search(r"^loops_loops_stale 1(\.0)?$", body, re.M)
     assert re.search(r"^loops_needs_you 1(\.0)?$", body, re.M)
@@ -353,16 +297,7 @@ def test_metrics_carry_the_last_good_read_and_the_loop_counts(made):
 def test_the_prompt_itself_is_never_stored(made):
     _, db, _ = made
     columns = {r["name"] for r in db.all("PRAGMA table_info(loops)")}
-    assert columns == {
-        "slug",
-        "first_seen",
-        "retired_at",
-        "purpose",
-        "schedule",
-        "listed",
-        "name",
-        "last_record",
-    }
+    assert columns == {"slug", "first_seen", "retired_at", "purpose", "schedule", "listed", "name", "last_record"}
 
 
 @pytest.mark.parametrize(

@@ -22,9 +22,7 @@ def test_current_requests_and_problems_win_over_updates(made):
     item = answer["attention"][-1]
     assert item["run_id"] == 2 and item["summary"].startswith("Free space on sdd")
     # A later success clears the failure. The earlier change is still worth reading.
-    sweep.store(
-        db, [data.finish("mail-poll", "retry", data.NOW, "nothing", "Quiet", 2400, 30)]
-    )
+    sweep.store(db, [data.finish("mail-poll", "retry", data.NOW, "nothing", "Quiet", 2400, 30)])
     answer = client.get("/api/v1/today").json()
     assert [i["run_id"] for i in answer["updates"]] == [3]
     assert [i["slug"] for i in answer["attention"]] == ["cert-watch", "disk-health"]
@@ -36,32 +34,14 @@ def test_latest_news_only_even_after_quiet_checks(settings):
     sweep.store(
         db,
         [
+            data.finish("daily", "1", "2026-01-02T07:00:00Z", "changed", "First", 86400, 10),
             data.finish(
-                "daily", "1", "2026-01-02T07:00:00Z", "changed", "First", 86400, 10
+                "daily", "2", "2026-01-02T08:00:00Z", "changed", "Two offers\n\nNew  2", 86400, 10
             ),
-            data.finish(
-                "daily",
-                "2",
-                "2026-01-02T08:00:00Z",
-                "changed",
-                "Two offers\n\nNew  2",
-                86400,
-                10,
-            ),
-            data.finish(
-                "daily", "3", "2026-01-02T09:00:00Z", "nothing", "Quiet", 86400, 10
-            ),
-            data.finish(
-                "news", "1", "2026-01-02T10:00:00Z", "changed", "A bulletin", 86400, 10
-            ),
+            data.finish("daily", "3", "2026-01-02T09:00:00Z", "nothing", "Quiet", 86400, 10),
+            data.finish("news", "1", "2026-01-02T10:00:00Z", "changed", "A bulletin", 86400, 10),
             data.finish("watch", "1", data.NOW, "nothing", "Nothing new", 86400, 10),
-            {
-                "_time": data.NOW,
-                "loop": "watch",
-                "event": "report",
-                "run": "1",
-                "report": "Checks",
-            },
+            {"_time": data.NOW, "loop": "watch", "event": "report", "run": "1", "report": "Checks"},
             data.finish("old", "1", data.NOW, "changed", "News", 86400, 10),
             {"_time": data.NOW, "loop": "old", "event": "retire"},
         ],
@@ -82,12 +62,8 @@ def test_local_day_uses_finish_and_keeps_unresolved_issues(settings):
         db,
         [
             data.start("daily", "1", "2026-07-01T22:59:00Z", 86400, 90000),
-            data.finish(
-                "daily", "1", "2026-07-01T23:00:00Z", "changed", "News", 90000, 60
-            ),
-            data.finish(
-                "other", "1", "2026-07-01T22:59:59Z", "changed", "Yesterday", 90000, 10
-            ),
+            data.finish("daily", "1", "2026-07-01T23:00:00Z", "changed", "News", 90000, 60),
+            data.finish("other", "1", "2026-07-01T22:59:59Z", "changed", "Yesterday", 90000, 10),
             data.finish(
                 "help",
                 "1",
@@ -101,9 +77,7 @@ def test_local_day_uses_finish_and_keeps_unresolved_issues(settings):
         ],
     )
     answer = view.today(db, now, "Europe/London")
-    assert [(i["slug"], i["time_text"]) for i in answer["updates"]] == [
-        ("daily", "00:00")
-    ]
+    assert [(i["slug"], i["time_text"]) for i in answer["updates"]] == [("daily", "00:00")]
     assert [(i["summary"], i["time_text"]) for i in answer["attention"]] == [
         ("Renew", "Wed 1 Jul 2026, 20:00")
     ]
@@ -122,9 +96,7 @@ def test_stale_missed_and_overdue_runs_clear_on_recovery(settings):
         ],
     )
     answer = view.today(db, now, "UTC")
-    assert [
-        (i["slug"], i["badge_label"], i["run_id"]) for i in answer["attention"]
-    ] == [
+    assert [(i["slug"], i["badge_label"], i["run_id"]) for i in answer["attention"]] == [
         ("absent", "Missed", 3),
         ("late", "Stale", None),
         ("stuck", "No finish", 2),
@@ -146,17 +118,9 @@ def test_resolving_a_request_keeps_the_news_but_not_the_request(made):
     sweep.store(
         db,
         [
+            data.finish("disk-health", "retry", data.NOW, "nothing", "Quiet", 43800, 15),
             data.finish(
-                "disk-health", "retry", data.NOW, "nothing", "Quiet", 43800, 15
-            ),
-            data.finish(
-                "disk-health",
-                "future",
-                "2026-01-02T12:10:00Z",
-                "changed",
-                "Later",
-                43800,
-                15,
+                "disk-health", "future", "2026-01-02T12:10:00Z", "changed", "Later", 43800, 15
             ),
             data.start("mail-poll", "retry", "2026-01-02T11:59:00Z", 900, 2400),
         ],
@@ -176,14 +140,10 @@ def test_source_coverage_keeps_quiet_lists_honest(made):
     db.run("DELETE FROM loop_runs")
     db.run("DELETE FROM loops")
     assert client.get("/api/v1/today").json()["coverage"]["title"] == "No loops yet"
-    sweep.store(
-        db, [data.finish("daily", "1", data.NOW, "nothing", "Quiet", 86400, 10)]
-    )
+    sweep.store(db, [data.finish("daily", "1", data.NOW, "nothing", "Quiet", 86400, 10)])
 
     def checks():
-        today, needs = [
-            client.get(f"/api/v1/{name}").json() for name in ("today", "needs")
-        ]
+        today, needs = [client.get(f"/api/v1/{name}").json() for name in ("today", "needs")]
         for page in (today, needs):
             assert page["coverage"]["title"] == page["empty_title"]
             assert page["coverage"]["text"] == page["empty_text"]
@@ -220,35 +180,25 @@ def test_failed_source_keeps_existing_requests_and_warns_above_them(made):
     assert page.index(needs["coverage"]["title"]) < page.index("Free space on sdd")
 
 
-def test_refresh_allows_time_for_ingestion_and_rechecks_while_reading(
-    made, monkeypatch
-):
+def test_refresh_allows_time_for_ingestion_and_rechecks_while_reading(made, monkeypatch):
     client, db, _ = made
     for seconds, delay in ((-1, 6), (0, 5), (2, 3), (6, 299)):
         at = status.moment(data.NOW) + dt.timedelta(seconds=seconds)
         monkeypatch.setattr(view, "now", lambda at=at: at)
         for path in ("today", "needs", "loops"):
-            assert (
-                client.get("/api/v1/" + path).json()["refresh_after_seconds"] == delay
-            )
+            assert client.get("/api/v1/" + path).json()["refresh_after_seconds"] == delay
     db.run("UPDATE runs SET finished='2026-01-02 12:00:03', status='partial'")
     assert client.get("/api/v1/today").json()["coverage"]["tone"] == "warn"
     with runs.only(db):
         runs.start(db)
-        for previous, tone in (
-            ("success", "plain"),
-            ("partial", "warn"),
-            ("failed", "bad"),
-        ):
+        for previous, tone in (("success", "plain"), ("partial", "warn"), ("failed", "bad")):
             db.run("UPDATE runs SET status = ? WHERE id = 1", previous)
             answer = client.get("/api/v1/today").json()
             assert answer["refresh_after_seconds"] == 5
             assert answer["coverage"]["tone"] == tone
             if previous != "success":
                 assert "Reading again" in answer["coverage"]["text"]
-        db.run(
-            "UPDATE runs SET status='success', finished='2026-01-02 11:00:03' WHERE id=1"
-        )
+        db.run("UPDATE runs SET status='success', finished='2026-01-02 11:00:03' WHERE id=1")
         assert "overdue" in client.get("/api/v1/needs").json()["coverage"]["title"]
 
 
@@ -265,9 +215,7 @@ def test_read_finishing_between_ledger_and_lock_is_not_a_failure(made, monkeypat
         assert client.get("/api/v1/needs").json()["coverage"]["tone"] == "ok"
 
 
-def test_an_active_read_accounts_for_its_slot_but_not_the_previous_one(
-    made, monkeypatch
-):
+def test_an_active_read_accounts_for_its_slot_but_not_the_previous_one(made, monkeypatch):
     client, db, _ = made
     at = status.moment(data.NOW) + dt.timedelta(seconds=6)
     monkeypatch.setattr(view, "now", lambda: at)
@@ -275,10 +223,7 @@ def test_an_active_read_accounts_for_its_slot_but_not_the_previous_one(
         runs.start(db)
         db.run("UPDATE runs SET started='2026-01-02 12:00:00' WHERE id=2")
         answer = client.get("/api/v1/needs").json()
-        assert (
-            answer["coverage"]["tone"] == "plain"
-            and answer["refresh_after_seconds"] == 5
-        )
+        assert answer["coverage"]["tone"] == "plain" and answer["refresh_after_seconds"] == 5
         db.run("UPDATE runs SET finished='2026-01-02 11:54:59' WHERE id=1")
         assert "overdue" in client.get("/api/v1/needs").json()["coverage"]["title"]
 
@@ -324,16 +269,12 @@ def test_a_loop_deleted_without_a_retire_record_leaves_today_after_28_days(setti
     assert [i["slug"] for i in answer["retired"]] == ["gone-asks", "gone-failed"]
     assert db.one("SELECT COUNT(*) n FROM loop_runs")["n"] == 3
     # In the catalogue again, it is judged like any other.
-    sweep.store_catalogue(
-        db, {s: {"schedule": "", "purpose": ""} for s in everything[0]}
-    )
+    sweep.store_catalogue(db, {s: {"schedule": "", "purpose": ""} for s in everything[0]})
     assert shown(db, 365 * DAY) == everything
 
 
 @pytest.mark.parametrize(
-    "listed_at, read_at",
-    [(-1, 365 * DAY), (365 * DAY, 28 * DAY)],
-    ids=["catalogue", "log store"],
+    "listed_at, read_at", [(-1, 365 * DAY), (365 * DAY, 28 * DAY)], ids=["catalogue", "log store"]
 )
 def test_a_source_not_read_since_does_not_end_a_loop(settings, listed_at, read_at):
     db = open_db(settings().common.db_path)
@@ -356,26 +297,9 @@ LATE = "2026-01-20T12:00:00Z"
     [
         data.start("gone-failed", "2", LATE, DAY, DAY),
         {"_time": LATE, "loop": "gone-failed", "event": "missed", "due": LATE},
-        {
-            "_time": LATE,
-            "loop": "gone-failed",
-            "event": "report",
-            "run": "2",
-            "report": "Checks",
-        },
-        {
-            "_time": LATE,
-            "loop": "gone-failed",
-            "event": "missed",
-            "due": "2026-01-03T12:00:00Z",
-        },
-        {
-            "_time": LATE,
-            "loop": "gone-failed",
-            "event": "report",
-            "run": "1",
-            "report": "Checks",
-        },
+        {"_time": LATE, "loop": "gone-failed", "event": "report", "run": "2", "report": "Checks"},
+        {"_time": LATE, "loop": "gone-failed", "event": "missed", "due": "2026-01-03T12:00:00Z"},
+        {"_time": LATE, "loop": "gone-failed", "event": "report", "run": "1", "report": "Checks"},
         data.prices("gone-failed", LATE, [(*data.CAR_A, 1)]),
         None,  # one refused for its signature
     ],

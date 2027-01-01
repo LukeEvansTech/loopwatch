@@ -73,8 +73,7 @@ def _clip(text: str, limit: int) -> str:
 
 def alert_message(row: Any) -> tuple[str, str]:
     """A finished run's alert: the loop's name, then its request, or its headline and the start
-    of its findings. A headline alone does not say that a run failed, so its outcome leads.
-    """
+    of its findings. A headline alone does not say that a run failed, so its outcome leads."""
     if row["needs_human"]:
         return f"{row['loop_name']} needs you", _clip(row["needs_human"], 500)
     label = OUTCOMES.get(row["outcome"], ("Finished", "plain"))[0]
@@ -83,9 +82,7 @@ def alert_message(row: Any) -> tuple[str, str]:
     headline = _clip(text.strip().splitlines()[0], 240) if text and text.strip() else ""
     if row["outcome"] != "changed" or not headline:
         headline = " · ".join(filter(None, (label, headline)))
-    return row["loop_name"], "\n".join(
-        filter(None, (headline, _clip(findings or "", 240)))
-    )
+    return row["loop_name"], "\n".join(filter(None, (headline, _clip(findings or "", 240))))
 
 
 OPEN_PROMPT = "Prompt on GitHub"
@@ -119,11 +116,7 @@ def outcome(row: Any, at: dt.datetime) -> str:
         return "missed"
     if row["finished"]:
         return row["outcome"] or "unfinished"
-    return (
-        "running"
-        if status.running(row["started"], row["max_age_s"], at)
-        else "unfinished"
-    )
+    return "running" if status.running(row["started"], row["max_age_s"], at) else "unfinished"
 
 
 def word(key: str, table: dict[str, tuple[str, str]]) -> tuple[str, str]:
@@ -178,9 +171,7 @@ def state_rows(text: str) -> list[dict[str, str]]:
     for key, value in data.items():
         inner = value.items() if isinstance(value, dict) and value else [("", value)]
         for sub, leaf in inner:
-            out.append(
-                {"label": f"{key}.{sub}" if sub else str(key), "value": _plain(leaf)}
-            )
+            out.append({"label": f"{key}.{sub}" if sub else str(key), "value": _plain(leaf)})
     return out
 
 
@@ -287,9 +278,7 @@ def _silence(db: DB, slug: str) -> dict[str, Any]:
     last = row["t"] or ""
     # Never read, or not since the loop's last record: its absence says nothing.
     listed_at, read_at = (
-        dt.datetime.fromtimestamp(float(db.get(k, 0)), dt.timezone.utc).strftime(
-            status.FORMAT
-        )
+        dt.datetime.fromtimestamp(float(db.get(k, 0)), dt.timezone.utc).strftime(status.FORMAT)
         for k in ("catalogue_read_at", "logs_read_at")
     )
     return {"delisted": listed_at > last, "last_record": last, "read_at": read_at}
@@ -297,8 +286,7 @@ def _silence(db: DB, slug: str) -> dict[str, Any]:
 
 def facts(db: DB, loop: Any) -> tuple[status.Facts, Any, Any]:
     """What the freshness rule reads for one loop, with its newest finish and newest run. Each
-    query reads from the newest row back through an index, however many runs a loop has.
-    """
+    query reads from the newest row back through an index, however many runs a loop has."""
     slug = loop["slug"]
     ok = db.one(
         "SELECT finished t FROM loop_runs WHERE loop = ? AND outcome IN ('changed', 'nothing')"
@@ -372,25 +360,18 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
         "last_outcome": word(finish["outcome"], OUTCOMES)[0] if finish else None,
         "last_finish_text": _when(finish["finished"], tz) if finish else None,
         "summary": (finish["summary"] if finish is not None else "") or None,
-        "headline": (_update(finish["summary"])[0] if finish is not None else "")
-        or None,
+        "headline": (_update(finish["summary"])[0] if finish is not None else "") or None,
         "last_run_at": _iso(newest["at"]) if newest is not None else None,
         "last_run_text": _when(newest["at"], tz) if newest is not None else None,
         "last_run_path": f"/runs/{newest['id']}" if newest is not None else None,
         "last_success_at": _iso(found.last_ok),
         "last_success_text": _when(found.last_ok, tz),
         "allowance_text": pages.duration(allowance),
-        "schedule_text": schedule_text(
-            loop["schedule"], newest["every_s"] if newest else 0
-        ),
+        "schedule_text": schedule_text(loop["schedule"], newest["every_s"] if newest else 0),
         "next_due_at": due,
         "next_due_text": _when(due, tz) if due else None,
         "prompt_label": OPEN_PROMPT,
-        "prompt_url": (
-            catalogue.prompt_url(repo, loop["slug"])
-            if repo and loop["listed"]
-            else None
-        ),
+        "prompt_url": catalogue.prompt_url(repo, loop["slug"]) if repo and loop["listed"] else None,
         "needs_human": needs or None,
         "needs_at": _iso(finish["finished"]) if needs else None,
         "needs_text": _when(finish["finished"], tz) if needs else None,
@@ -402,10 +383,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
 
 def loops(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
     """Every loop: those still going by name, then the retired ones."""
-    items = [
-        loop_item(db, row, at, tz, repo)
-        for row in db.all(f"SELECT * FROM loops {BY_NAME}")
-    ]
+    items = [loop_item(db, row, at, tz, repo) for row in db.all(f"SELECT * FROM loops {BY_NAME}")]
     live = [i for i in items if i["state"] != "retired"]
     return {
         "count_text": pages.count(len(live), "loop"),
@@ -430,14 +408,10 @@ def needs(db: DB, at: dt.datetime, tz: str, repo: str) -> dict[str, Any]:
     }
 
 
-def checked(
-    answer: dict[str, Any], last: float, state: str, running: bool
-) -> dict[str, Any]:
+def checked(answer: dict[str, Any], last: float, state: str, running: bool) -> dict[str, Any]:
     """Only a recent read of the log store can establish a quiet day."""
     if state == "healthy":
-        empty = not (
-            answer.get("items") or answer.get("attention") or answer.get("updates")
-        )
+        empty = not (answer.get("items") or answer.get("attention") or answer.get("updates"))
         check = api.coverage(
             answer["empty_title"] if empty else "Loop records are up to date",
             tone="ok",
@@ -447,23 +421,11 @@ def checked(
         )
     else:
         title, text = {
-            "waiting": (
-                "Waiting for the first read",
-                "Loop records have not been read yet.",
-            ),
-            "reading": (
-                "Reading loop records",
-                "The latest read is still in progress.",
-            ),
+            "waiting": ("Waiting for the first read", "Loop records have not been read yet."),
+            "reading": ("Reading loop records", "The latest read is still in progress."),
             "failed": ("The last read failed", "Some loop records may be missing."),
-            "partial": (
-                "The last read was incomplete",
-                "Some loop records may be missing.",
-            ),
-            "overdue": (
-                "A read is overdue",
-                "New requests and updates may not be here yet.",
-            ),
+            "partial": ("The last read was incomplete", "Some loop records may be missing."),
+            "overdue": ("A read is overdue", "New requests and updates may not be here yet."),
             "no-loops": LOOPS_EMPTY,
         }[state]
         if running and state != "reading":
@@ -488,8 +450,7 @@ def checked(
 
 def _refused(db: DB, slug: str) -> Any:
     """The loop's newest record that was not taken for its signature (signed.py), until a later
-    one is taken. A loop whose records are refused must not look like one with nothing to say.
-    """
+    one is taken. A loop whose records are refused must not look like one with nothing to say."""
     return db.one(
         "SELECT at, reason FROM record_checks WHERE loop = ? AND result = 'refused' AND at >="
         " (SELECT coalesce(MAX(at), '') FROM record_checks WHERE loop = ? AND result != 'refused')"
@@ -499,9 +460,7 @@ def _refused(db: DB, slug: str) -> Any:
     )
 
 
-def _attention(
-    db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, state: str
-):
+def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, state: str):
     """Keep an outstanding request visible even while the next run is in progress."""
     if finish and finish["needs_human"]:
         return finish, (NEEDS_TITLE, "warn"), finish["needs_human"]
@@ -527,11 +486,7 @@ def _attention(
     refused = _refused(db, loop["slug"])
     if refused:
         row = {"id": None, "finished": refused["at"], "at": refused["at"]}
-        return (
-            row,
-            NOT_TAKEN,
-            f"A record with this loop's name was not taken: {refused['reason']}.",
-        )
+        return row, NOT_TAKEN, f"A record with this loop's name was not taken: {refused['reason']}."
     return None
 
 
@@ -562,9 +517,7 @@ def today(db: DB, at: dt.datetime, tz: str) -> dict[str, Any]:
             label, tone = OUTCOMES["changed"]
             summary = _update(row["summary"])[0]
             target = updates
-        stamp = (
-            (row["finished"] or row["at"]) if row else found.last_ok or found.first_seen
-        )
+        stamp = (row["finished"] or row["at"]) if row else found.last_ok or found.first_seen
         target.append(
             {
                 "slug": loop["slug"],
@@ -629,8 +582,7 @@ def one_run(db: DB, where: str, *args: Any) -> Any:
 
 def run_filter(at: dt.datetime, loop: str, kind: str, q: str = "") -> tuple[str, tuple]:
     """The SQL condition for the Runs filters, its values bound. An outcome that is not a
-    choice matches nothing, so a page never shows everything under a filter it ignored.
-    """
+    choice matches nothing, so a page never shows everything under a filter it ignored."""
     conds, args = [], []
     if loop:
         conds.append("loop = ?")
@@ -654,13 +606,10 @@ def run_list(  # pylint: disable=too-many-arguments
     clamp: bool = False,
 ) -> dict:
     """One page of runs, newest first: ``items``, ``total`` and ``page``. With ``clamp`` a
-    page past the end is the last page (a web page); without, it is empty (the phone).
-    """
+    page past the end is the last page (a web page); without, it is empty (the phone)."""
     cond, args = run_filter(at, loop, kind, q)
     where = f" WHERE {cond}" if cond else ""
-    total = db.one(f"SELECT COUNT(*) n FROM {NAMED_RUNS}{where}", *args)[
-        "n"
-    ]  # nosec B608
+    total = db.one(f"SELECT COUNT(*) n FROM {NAMED_RUNS}{where}", *args)["n"]  # nosec B608
     if clamp:
         page = pages.pager(page, PER_PAGE, total).page
     rows = db.all(
@@ -688,9 +637,7 @@ def filters(db: DB, loop: str, kind: str) -> dict[str, Any]:
             "label": "Loop",
             "blank": "All loops",
             "current": loop,
-            "choices": [
-                {"value": r["slug"], "label": r["name"]} for r in loops_by_name
-            ],
+            "choices": [{"value": r["slug"], "label": r["name"]} for r in loops_by_name],
         },
         "outcome": {
             "label": "Outcome",
