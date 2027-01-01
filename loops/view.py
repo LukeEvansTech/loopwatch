@@ -8,6 +8,7 @@ Everything a loop wrote (summary, needs-you text, note, state) is passed on as p
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import unicodedata
 from typing import Any
@@ -108,6 +109,14 @@ def _iso(stamp: str) -> str | None:
 
 def _when(stamp: str, tz: str) -> str | None:
     return pages.local(stamp, tz) if stamp else None
+
+
+def report_revision(row: Any) -> str | None:
+    """Changes when a run's Report arrives or is replaced, and at no other time; None without one.
+    The Report is a record of its own, so a run's outcome and time do not show it. A phone that
+    keeps a run to read with no signal compares this to know when its copy is old."""
+    text = row["report"]
+    return hashlib.sha256(text.encode()).hexdigest()[:16] if text else None
 
 
 def outcome(row: Any, at: dt.datetime) -> str:
@@ -377,6 +386,7 @@ def loop_item(db: DB, loop: Any, at: dt.datetime, tz: str, repo: str) -> dict[st
         "needs_text": _when(finish["finished"], tz) if needs else None,
         "needs_path": f"/runs/{finish['id']}" if needs else None,
         "needs_run_id": finish["id"] if needs else None,
+        "needs_report_revision": report_revision(finish) if needs else None,
         "needs_label": OPEN_RUN,
     }
 
@@ -465,7 +475,7 @@ def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, sta
     if finish and finish["needs_human"]:
         return finish, (NEEDS_TITLE, "warn"), finish["needs_human"]
     missed = db.one(
-        "SELECT id, at, finished FROM loop_runs WHERE loop = ? AND missed = 1 AND at > ?"
+        "SELECT id, at, finished, report FROM loop_runs WHERE loop = ? AND missed = 1 AND at > ?"
         " ORDER BY at DESC, id DESC LIMIT 1",
         loop["slug"],
         newest["at"] if newest else "",
@@ -485,7 +495,7 @@ def _attention(db: DB, loop: Any, at: dt.datetime, finish: Any, newest: Any, sta
         return None, STATES[state], "No successful run within the expected time."
     refused = _refused(db, loop["slug"])
     if refused:
-        row = {"id": None, "finished": refused["at"], "at": refused["at"]}
+        row = {"id": None, "finished": refused["at"], "at": refused["at"], "report": ""}
         return row, NOT_TAKEN, f"A record with this loop's name was not taken: {refused['reason']}."
     return None
 
@@ -506,7 +516,7 @@ def today(db: DB, at: dt.datetime, tz: str) -> dict[str, Any]:
         else:
             # A later quiet check can resolve a request without erasing the news.
             row = db.one(
-                "SELECT id, finished, summary FROM loop_runs WHERE loop = ?"
+                "SELECT id, finished, summary, report FROM loop_runs WHERE loop = ?"
                 " AND outcome = 'changed' AND finished <= ?"
                 " ORDER BY finished DESC, id DESC LIMIT 1",
                 loop["slug"],
@@ -523,6 +533,7 @@ def today(db: DB, at: dt.datetime, tz: str) -> dict[str, Any]:
                 "slug": loop["slug"],
                 "name": loop["name"],
                 "run_id": row["id"] if row else None,
+                "report_revision": report_revision(row) if row else None,
                 "badge_label": label,
                 "tone": tone,
                 "summary": summary or None,
